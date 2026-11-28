@@ -9,6 +9,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'camadas.dart' as camadas;
 import 'tamanho_arquivos.dart' as tamanho;
 
 /// Padrões de chave de API dos provedores usados. Exigem uma cauda longa de
@@ -164,6 +165,12 @@ Future<String?> _fileSizes() async {
   return failures.isEmpty ? null : failures.join('\n');
 }
 
+/// Camadas do app (regras e exceções em tool/camadas.dart; docs/ARQUITETURA.md).
+Future<String?> _layers() async {
+  final failures = camadas.check();
+  return failures.isEmpty ? null : failures.join('\n');
+}
+
 Future<String?> _live() async {
   final p = await Process.start(
     'dart',
@@ -186,6 +193,7 @@ Future<void> main(List<String> args) async {
     _Check('DateTime.now() só pelo relógio injetável (clock.dart)', _clockUsage),
     _Check('manifesto: sem backup automático e sem tráfego em texto puro', _manifestHardening),
     _Check('tamanho dos arquivos (limite 400 em lib/, 500 em test/)', _fileSizes),
+    _Check('camadas: domain puro, data sem presentation, features em ordem', _layers),
     if (args.contains('--live')) _Check('avaliação ao vivo dos provedores', _live),
   ];
 

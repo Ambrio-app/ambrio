@@ -141,16 +141,29 @@ class _Content extends ConsumerWidget {
                   Row(
                     children: [
                       Expanded(child: Text(cardTitle(c.data.card), style: theme.textTheme.titleSmall)),
-                      money(c.data.openCents, bold: true),
+                      // Pagamentos acima das compras lançadas: crédito, não "em aberto" negativo (feat 0056).
+                      if (c.data.openCents < 0)
+                        MoneyText(
+                          -c.data.openCents,
+                          prefix: 'Crédito ',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontFeatures: _tabular,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      else
+                        money(c.data.openCents, bold: true),
                     ],
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    [
-                      if (c.data.card.closingDay != null) 'fecha dia ${c.data.card.closingDay}',
-                      if (c.due.daysUntil != null) 'vence dia ${c.data.card.dueDay}',
-                      c.due.label,
-                    ].join(' · '),
+                    c.data.openCents < 0
+                        ? 'Os pagamentos passaram das compras lançadas. Compras novas abatem esse crédito.'
+                        : [
+                            if (c.data.card.closingDay != null) 'fecha dia ${c.data.card.closingDay}',
+                            if (c.due.daysUntil != null) 'vence dia ${c.data.card.dueDay}',
+                            c.due.label,
+                          ].join(' · '),
                     style: muted,
                   ),
                   if ((future[c.data.card.id] ?? 0) > 0)

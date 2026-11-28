@@ -1,4 +1,3 @@
-import 'dart:math';
 
 import 'package:drift/drift.dart';
 
@@ -6,12 +5,12 @@ import '../../../core/utils/clock.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/year_month.dart';
 import '../../accounts/domain/account_kind.dart';
-import '../domain/competence.dart';
 import '../domain/entry_type.dart';
 import '../domain/entry_with_account.dart';
-import '../domain/installments.dart';
+import 'entry_balances.dart';
+import 'entry_competences.dart';
+import 'installments_repository.dart';
 
-part 'entries_repository_installments.dart';
 
 /// O que o formulário manda gravar. `id == null` cria; senão, atualiza.
 class EntryDraft {
@@ -56,6 +55,12 @@ class EntriesRepository {
 
   final AppDatabase _db;
   final Clock _now;
+
+  /// Saldos e compra parcelada vivem em classes próprias (responsabilidades à parte);
+  /// o repositório é a porta de entrada para as duas.
+  late final EntryBalances balances = EntryBalances(_db, _now);
+  late final EntryCompetences _competences = EntryCompetences(_db);
+  late final InstallmentsRepository installments = InstallmentsRepository(this, _db, _now);
 
   /// Lançamentos de um mês de competência, mais recentes primeiro, com a conta
   /// e (em transferência) a conta de destino.
@@ -132,7 +137,7 @@ class EntriesRepository {
       installmentCount: Value.absentIfNull(draft.installmentCount),
       // Transferência segue a regra da origem — o dinheiro sai de lá.
       competence: Value(
-        _competenceFor(account, date, await _monthStartDay()).key,
+        _competences.of(account, date, await _competences.monthStartDay()).key,
       ),
     );
 
@@ -246,57 +251,10 @@ class EntriesRepository {
     return (await query.getSingle()).read(count) ?? 0;
   }
 
-  /// Saldo de cada conta, em centavos, com sinal, até [today] (inclusive).
-  ///
-  /// Uma fórmula só para conta e cartão:
-  /// `+ entradas + ajustes de aumento + transferências/pagamentos que chegam`
-  /// `- despesas - ajustes de redução - transferências/pagamentos que saem`.
-  /// No cartão o resultado fica negativo (é dívida); a tela mostra o oposto
-  /// como "em aberto".
-  ///
-  /// Lançamento com data futura não entra. Somado no SQL: depois da importação
-  /// da planilha são milhares de linhas. [today] é fixado na hora de assinar o
-  /// Stream — app aberto virando a meia-noite só atualiza na próxima mudança.
-  Stream<Map<int, int>> watchBalances({DateTime? today}) =>
-      _balancesQuery(today).watch().map(_toBalanceMap);
+  /// Saldos (ver [EntryBalances]): atalhos para o que quase todo mundo consulta.
+  Stream<Map<int, int>> watchBalances({DateTime? today}) => balances.watch(today: today);
 
-  Future<int> balanceOf(int accountId, {DateTime? today}) async =>
-      _toBalanceMap(await _balancesQuery(today).get())[accountId] ?? 0;
-
-  Selectable<QueryRow> _balancesQuery(DateTime? today) {
-    final now = today ?? _now();
-    final cutoff = Variable<DateTime>(DateTime(now.year, now.month, now.day));
-    return _db.customSelect(
-      '''
-      SELECT a.id AS account_id,
-        COALESCE((
-          SELECT SUM(CASE e.type
-            WHEN 'income'             THEN  e.amount_cents
-            WHEN 'adjustmentIncrease' THEN  e.amount_cents
-            WHEN 'expense'            THEN -e.amount_cents
-            WHEN 'adjustmentDecrease' THEN -e.amount_cents
-            WHEN 'transfer'           THEN -e.amount_cents
-            WHEN 'billPayment'        THEN -e.amount_cents
-            ELSE 0 END)
-          FROM entries e WHERE e.account_id = a.id AND e.date <= ?1
-        ), 0)
-        + COALESCE((
-          SELECT SUM(e.amount_cents) FROM entries e
-          WHERE e.to_account_id = a.id
-            AND e.type IN ('transfer', 'billPayment')
-            AND e.date <= ?1
-        ), 0) AS balance
-      FROM accounts a
-      ''',
-      variables: [cutoff],
-      readsFrom: {_db.entries, _db.accounts},
-    );
-  }
-
-  Map<int, int> _toBalanceMap(List<QueryRow> rows) => {
-    for (final row in rows)
-      row.read<int>('account_id'): row.read<int>('balance'),
-  };
+  Future<int> balanceOf(int accountId, {DateTime? today}) => balances.of(accountId, today: today);
 
   /// Ajusta o saldo para bater com o banco, registrando a diferença.
   ///
@@ -314,7 +272,7 @@ class EntriesRepository {
 
     // Cartão: "em aberto" é dívida, e dívida é saldo negativo.
     final targetBalance = account.kind.isCard ? -target : target;
-    final delta = targetBalance - await balanceOf(accountId, today: date);
+    final delta = targetBalance - await balances.of(accountId, today: date);
     if (delta == 0) return 0;
 
     await _db
@@ -328,64 +286,15 @@ class EntriesRepository {
             description: 'Ajuste de saldo',
             amountCents: delta.abs(),
             date: date,
-            competence: _competenceFor(
-              account,
-              date,
-              await _monthStartDay(),
-            ).key,
+            competence: _competences.of(account, date, await _competences.monthStartDay()).key,
           ),
         );
     return delta;
   }
 
-  /// Recalcula a competência depois que um dia de corte mudou.
-  ///
-  /// Filtra por [accountId] (mudou o fechamento de um cartão) ou por [kind]
-  /// (mudou o dia de virada, que vale para todas as contas correntes). Só grava
-  /// as linhas cujo mês de fato mudou.
-  Future<void> recompute({int? accountId, AccountKind? kind}) {
-    return _db.transaction(() async {
-      final monthStartDay = await _monthStartDay();
-      final query = _db.select(_db.entries).join([
-        innerJoin(
-          _db.accounts,
-          _db.accounts.id.equalsExp(_db.entries.accountId),
-        ),
-      ]);
-      if (accountId != null) {
-        query.where(_db.entries.accountId.equals(accountId));
-      }
-      if (kind != null) query.where(_db.accounts.kind.equalsValue(kind));
-
-      for (final row in await query.get()) {
-        final entry = row.readTable(_db.entries);
-        final account = row.readTable(_db.accounts);
-        final competence = _competenceFor(
-          account,
-          entry.date,
-          monthStartDay,
-        ).key;
-        if (competence == entry.competence) continue;
-        await (_db.update(_db.entries)..where((e) => e.id.equals(entry.id)))
-            .write(EntriesCompanion(competence: Value(competence)));
-      }
-    });
-  }
+  /// Recalcula a competência depois que um dia de corte mudou (ver [EntryCompetences.recompute]).
+  Future<void> recompute({int? accountId, AccountKind? kind}) => _competences.recompute(accountId: accountId, kind: kind);
 
   Future<Account> _account(int id) =>
       (_db.select(_db.accounts)..where((a) => a.id.equals(id))).getSingle();
-
-  /// O mês de um lançamento em [account]: dia de corte + (no cartão) a regra do
-  /// dia do fechamento. Única porta para essa conta — não recalcule por fora.
-  YearMonth _competenceFor(Account account, DateTime date, int monthStartDay) =>
-      competenceForAccount(
-        date: date,
-        kind: account.kind,
-        closingDay: account.closingDay,
-        closingDayInCurrent: account.closingDayInCurrent,
-        monthStartDay: monthStartDay,
-      );
-
-  Future<int> _monthStartDay() async =>
-      (await _db.select(_db.appSettings).getSingle()).monthStartDay;
 }

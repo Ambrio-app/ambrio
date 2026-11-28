@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/year_month.dart';
 import '../domain/installments.dart';
 
 /// "Parcelas" da compra no cartão (feat 0031): em quantas vezes e, se a compra já
@@ -16,6 +17,7 @@ class InstallmentsField extends StatelessWidget {
     required this.current,
     required this.totalCents,
     required this.date,
+    this.firstMonth,
     required this.onCountChanged,
     required this.onCurrentChanged,
   });
@@ -26,6 +28,9 @@ class InstallmentsField extends StatelessWidget {
 
   /// A data da parcela em que a pessoa está (a data do formulário).
   final DateTime date;
+
+  /// Mês da fatura em que cai a parcela atual. Sem ele, a prévia usa o mês da data.
+  final YearMonth? firstMonth;
   final ValueChanged<int> onCountChanged;
   final ValueChanged<int> onCurrentChanged;
 
@@ -42,7 +47,8 @@ class InstallmentsField extends StatelessWidget {
           decoration: const InputDecoration(labelText: 'Parcelas'),
           items: [
             const DropdownMenuItem(value: 1, child: Text('À vista (1x)')),
-            for (var n = 2; n <= kMaxInstallments; n++) DropdownMenuItem(value: n, child: Text('${n}x')),
+            for (var n = 2; n <= kMaxInstallments; n++)
+              DropdownMenuItem(value: n, child: Text('${n}x')),
           ],
           onChanged: (n) {
             if (n != null) onCountChanged(n);
@@ -53,15 +59,25 @@ class InstallmentsField extends StatelessWidget {
           DropdownButtonFormField<int>(
             key: ValueKey('parcela-atual-$count-$current'),
             initialValue: current,
-            decoration: const InputDecoration(labelText: 'Em qual parcela você está?'),
+            decoration: const InputDecoration(
+              labelText: 'Em qual parcela você está?',
+            ),
             items: [
-              for (var k = 1; k <= count; k++) DropdownMenuItem(value: k, child: Text('$k de $count')),
+              for (var k = 1; k <= count; k++)
+                DropdownMenuItem(value: k, child: Text('$k de $count')),
             ],
             onChanged: (k) {
               if (k != null) onCurrentChanged(k);
             },
           ),
-          _Preview(count: count, current: current, totalCents: totalCents, date: date, style: theme.textTheme.bodySmall),
+          _Preview(
+            count: count,
+            current: current,
+            totalCents: totalCents,
+            date: date,
+            firstMonth: firstMonth,
+            style: theme.textTheme.bodySmall,
+          ),
         ],
       ],
     );
@@ -74,6 +90,7 @@ class _Preview extends StatelessWidget {
     required this.current,
     required this.totalCents,
     required this.date,
+    required this.firstMonth,
     required this.style,
   });
 
@@ -81,6 +98,7 @@ class _Preview extends StatelessWidget {
   final int current;
   final int totalCents;
   final DateTime date;
+  final YearMonth? firstMonth;
   final TextStyle? style;
 
   @override
@@ -88,23 +106,43 @@ class _Preview extends StatelessWidget {
     if (totalCents < count) {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Text('Informe o valor total da compra para ver as parcelas.', style: style),
+        child: Text(
+          'Informe o valor total da compra para ver as parcelas.',
+          style: style,
+        ),
       );
     }
-    final slices = planInstallments(totalCents: totalCents, count: count, current: current, date: date);
+    final slices = planInstallments(
+      totalCents: totalCents,
+      count: count,
+      current: current,
+      date: date,
+    );
     final base = totalCents ~/ count;
-    final hasRest = slices.first.number == 1 && slices.first.amountCents != base;
+    final hasRest =
+        slices.first.number == 1 && slices.first.amountCents != base;
     final value = hasRest
         ? '${Formatters.money(slices.first.amountCents)} na 1ª e ${count - 1}x de ${Formatters.money(base)}'
         : '${count}x de ${Formatters.money(base)}';
-    final range = slices.length == 1 ? 'Parcela ${slices.first.label}' : 'Parcelas ${slices.first.label} a ${slices.last.label}';
+    final range = slices.length == 1
+        ? 'Parcela ${slices.first.label}'
+        : 'Parcelas ${slices.first.label} a ${slices.last.label}';
     final before = current - 1;
+    // A última parcela cai na fatura do cartão (regra do fechamento), não no mês da data da compra.
+    var lastMonth = firstMonth;
+    if (lastMonth == null) {
+      lastMonth = YearMonth.of(slices.last.date);
+    } else {
+      for (var i = 1; i < slices.length; i++) {
+        lastMonth = lastMonth!.next();
+      }
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Text(
         [
           value,
-          '$range · a última em ${Formatters.monthYear(slices.last.date)}',
+          '$range · a última em ${lastMonth!.label}',
           if (before > 0)
             before == 1
                 ? 'A parcela 1 não entra: já foi paga.'

@@ -4,6 +4,7 @@ import '../../import/data/ai_slots_store.dart';
 import '../../import/data/llm_slot.dart';
 import '../../import/data/llm_table_locator.dart';
 import '../../import/presentation/import_providers.dart';
+import 'ai_slot_parts.dart';
 import 'ai_slots_controller.dart';
 
 class AiSlotCard extends ConsumerStatefulWidget {
@@ -157,13 +158,6 @@ class AiSlotCardState extends ConsumerState<AiSlotCard> {
     return '${saved.displayName} · $model · $key';
   }
 
-  String get _helper => switch (_kind) {
-    LlmServiceKind.groq => 'Plano grátis. Chave em console.groq.com/keys',
-    LlmServiceKind.anthropic => 'Paga por uso. Chave em console.anthropic.com',
-    LlmServiceKind.openaiCompatible =>
-      'Qualquer serviço na API da OpenAI (OpenAI, OpenRouter, Together…). '
-          'O modelo precisa aceitar saída em JSON.',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -171,24 +165,7 @@ class AiSlotCardState extends ConsumerState<AiSlotCard> {
     final isPrimary = widget.slot == AiSlot.primary;
 
     // A Reserva não existe sem a Principal.
-    if (!isPrimary && widget.slots.primary == null) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.slot.label, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(
-                'Configure a Principal primeiro. A Reserva só faz sentido junto com ela.',
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    if (!isPrimary && widget.slots.primary == null) return AiSlotLockedCard(title: widget.slot.label);
 
     final saved = _saved;
     final showForm = saved == null || _editing;
@@ -249,7 +226,7 @@ class AiSlotCardState extends ConsumerState<AiSlotCard> {
       DropdownButtonFormField<LlmServiceKind>(
         initialValue: _kind,
         isExpanded: true,
-        decoration: InputDecoration(labelText: 'Serviço', helperText: _helper, helperMaxLines: 3),
+        decoration: InputDecoration(labelText: 'Serviço', helperText: aiServiceHelp(_kind), helperMaxLines: 3),
         items: [
           for (final kind in LlmServiceKind.values) DropdownMenuItem(value: kind, child: Text(kind.label)),
         ],

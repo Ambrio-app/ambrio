@@ -29,9 +29,12 @@ class AccountBalanceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final value = balance;
+    // Cartão com saldo positivo: os pagamentos passaram das compras lançadas, então não há
+    // nada em aberto e sim um crédito (feat 0056). Nunca mostrar isso como "em aberto" negativo.
+    final credit = isCard && value != null && value > 0;
     final shown = value == null
         ? '…'
-        : Formatters.money(isCard ? -value : value);
+        : Formatters.money(credit ? value : (isCard ? -value : value));
     final pending = pendingTarget;
 
     return Card(
@@ -43,8 +46,17 @@ class AccountBalanceTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(isCard ? 'Em aberto hoje' : 'Saldo hoje'),
+                  Text(credit ? 'Crédito no cartão' : (isCard ? 'Em aberto hoje' : 'Saldo hoje')),
                   Text(shown, style: theme.textTheme.titleLarge),
+                  if (credit)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2, right: 8),
+                      child: Text(
+                        'Você pagou ${Formatters.money(value)} a mais do que as compras lançadas até hoje. '
+                        'Compras novas abatem esse crédito antes de entrar na fatura.',
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
                   if (pending != null)
                     Text(
                       '→ ${Formatters.money(pending)} ao salvar',

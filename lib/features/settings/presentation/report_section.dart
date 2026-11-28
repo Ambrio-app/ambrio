@@ -40,6 +40,13 @@ class _ReportSectionState extends ConsumerState<ReportSection> {
 
   Future<void> _generate(YearMonth month) async {
     setState(() => _busy = true);
+    // Estes provedores se descartam quando ninguém os escuta (a tela do mês fica
+    // fora de cena): sem estas inscrições, `.future` falha com ProviderDisposedException.
+    final holds = <ProviderSubscription<Object?>>[
+      ref.listenManual(monthEntriesProvider(month), (_, _) {}),
+      if (_balances) ref.listenManual(accountsProvider, (_, _) {}),
+      if (_balances) ref.listenManual(accountBalancesProvider, (_, _) {}),
+    ];
     try {
       final rows = await ref.read(monthEntriesProvider(month).future);
       MonthSituation? situation;
@@ -65,6 +72,9 @@ class _ReportSectionState extends ConsumerState<ReportSection> {
     } catch (e) {
       if (mounted) _say('Não consegui gerar o relatório: $e');
     } finally {
+      for (final hold in holds) {
+        hold.close();
+      }
       if (mounted) setState(() => _busy = false);
     }
   }

@@ -2,7 +2,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/database/repositories.dart';
 import '../../../core/utils/year_month.dart';
-import '../data/entries_repository.dart' show InstallmentsRepository;
 import '../domain/entry_with_account.dart';
 
 part 'month_providers.g.dart';
@@ -19,7 +18,7 @@ Stream<int> entryCount(Ref ref) => ref.watch(entriesRepositoryProvider).watchCou
 /// Fica **fora** do "em aberto" (que só conta até hoje); a Situação mostra à parte.
 @riverpod
 Stream<Map<int, int>> futureInstallments(Ref ref) =>
-    ref.watch(entriesRepositoryProvider).watchFutureInstallments();
+    ref.watch(entriesRepositoryProvider).installments.watchFuture();
 
 /// O aviso de backup da home foi dispensado (só nesta abertura do app: na
 /// próxima, se o backup continuar vencido, ele volta).

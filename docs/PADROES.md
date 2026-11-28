@@ -16,6 +16,7 @@ Regras curtas para o que aparece na tela do Ambrio. O que dá para checar por m�
 - **`→` (seta)** só para fluxo de dinheiro entre contas: "Bradesco → fatura Amazon".
 - **Ícones:** contorno (`_outlined`) para o neutro; cheio só para selecionado (menu) ou concluído (checklist, "Backup salvo"). O cartão é sempre `Icons.credit_card_outlined`.
 - Cor nunca é a única pista: forma, rótulo ou ícone junto (contraste em `test/core/theme/contrast_test.dart`).
+- **Crédito nunca como valor negativo:** cartão com pagamentos acima das compras mostra "Crédito R$ X" (não "em aberto -R$ X"); o em aberto de um cartão nunca é negativo na tela.
 
 ## Nome do cartão
 

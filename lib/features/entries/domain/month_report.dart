@@ -57,13 +57,21 @@ class MonthReport {
       generatedAt: generatedAt,
       incomeCents: summary.incomeCents,
       debitExpenseCents: summary.debitExpenseCents,
-      cards: [for (final c in summary.cards) (name: c.card.name, cents: c.cents)],
+      cards: [
+        for (final c in summary.cards) (name: c.card.name, cents: c.cents),
+      ],
       balances: situation == null
           ? null
-          : [for (final b in situation.accountBalances) (name: b.account.name, cents: b.cents)],
+          : [
+              for (final b in situation.accountBalances)
+                (name: b.account.name, cents: b.cents),
+            ],
       openCards: situation == null
           ? null
-          : [for (final c in situation.openCards) (name: c.card.name, cents: c.openCents)],
+          : [
+              for (final c in situation.openCards)
+                (name: c.card.name, cents: c.openCents),
+            ],
       lines: includeLines ? _lines(rows) : null,
     );
   }
@@ -93,7 +101,8 @@ class MonthReport {
   /// O que entrou menos o que se gastou (pode ser negativo).
   int get resultCents => incomeCents - spentCents;
 
-  bool get isEmpty => incomeCents == 0 && debitExpenseCents == 0 && cards.isEmpty;
+  bool get isEmpty =>
+      incomeCents == 0 && debitExpenseCents == 0 && cards.isEmpty;
 }
 
 List<ReportLine> _lines(List<EntryWithAccount> rows) {
@@ -110,12 +119,14 @@ List<ReportLine> _lines(List<EntryWithAccount> rows) {
         description: entry.description,
         account: switch (entry.type) {
           EntryType.transfer => '${account.name} → ${toAccount?.name ?? '?'}',
-          EntryType.billPayment => '${account.name} → fatura ${toAccount?.name ?? '?'}',
+          EntryType.billPayment =>
+            '${account.name} → fatura ${toAccount?.name ?? '?'}',
           _ => account.name,
         },
         cents: switch (entry.type) {
           EntryType.income || EntryType.adjustmentIncrease => entry.amountCents,
-          EntryType.expense || EntryType.adjustmentDecrease => -entry.amountCents,
+          EntryType.expense ||
+          EntryType.adjustmentDecrease => -entry.amountCents,
           _ => entry.amountCents,
         },
         note: entry.note,
@@ -124,11 +135,26 @@ List<ReportLine> _lines(List<EntryWithAccount> rows) {
 }
 
 /// Texto seguro para o PDF: a fonte padrão cobre só Latin-1 (acentos do português, `·`, `ª`).
-/// O que passa disso (emoji, `→`, aspas curvas) vira `?`; quebra de linha vira espaço.
+/// A seta e as aspas curvas ganham um equivalente simples (a seta aparece no nome do pagamento de
+/// fatura: "Bradesco → fatura Nubank"); o resto que passa disso (emoji) vira `?`; quebra de linha vira espaço.
+const _plainEquivalents = <int, String>{
+  0x2192: '>', // →
+  0x2018: "'",
+  0x2019: "'",
+  0x201C: '"',
+  0x201D: '"',
+  0x2013: '-',
+  0x2014: '-',
+  0x2026: '...',
+};
+
 String pdfSafe(String text) {
   final out = StringBuffer();
   for (final rune in text.runes) {
-    if (rune == 0x0A || rune == 0x0D || rune == 0x09) {
+    final plain = _plainEquivalents[rune];
+    if (plain != null) {
+      out.write(plain);
+    } else if (rune == 0x0A || rune == 0x0D || rune == 0x09) {
       out.write(' ');
     } else if (rune < 0x20 || (rune > 0x7E && rune < 0xA0) || rune > 0xFF) {
       out.write('?');

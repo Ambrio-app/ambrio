@@ -123,7 +123,7 @@ void showInstallmentsDeletedUndo(ScaffoldMessengerState messenger, EntriesReposi
       SnackBar(
         content: Text('Compra parcelada excluída (${Formatters.count(entries.length, 'parcela', 'parcelas')}).'),
         duration: const Duration(seconds: 10),
-        action: SnackBarAction(label: 'Desfazer', onPressed: () => repo.restoreAll(entries)),
+        action: SnackBarAction(label: 'Desfazer', onPressed: () => repo.installments.restoreAll(entries)),
       ),
     );
 }
@@ -137,7 +137,7 @@ Future<void> deleteEntryWithUndo(BuildContext context, EntriesRepository repo, E
     final whole = await askDeleteWholePurchase(context, entry);
     if (whole == null || !context.mounted) return;
     if (whole) {
-      final removed = await repo.deleteGroup(groupId);
+      final removed = await repo.installments.deleteGroup(groupId);
       if (!context.mounted) return;
       context.pop();
       showInstallmentsDeletedUndo(messenger, repo, removed);

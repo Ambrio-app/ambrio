@@ -55,6 +55,10 @@ e **como conferir** que funciona.
 | [0055](0055-padroes.md) | Padrões de texto e símbolos: sem travessão, sem "(s)", ícone do cartão em contorno e `docs/PADROES.md` | 2026-11-24 | ✅ concluído |
 | [0031](0031-parcelamento.md) | Compra parcelada no cartão: campo Parcelas, uma parcela por fatura, "Parcelas a vencer" na Situação (banco v10) | 2026-11-24 | ✅ concluído |
 | [0030](0030-relatorio-pdf.md) | Relatório do mês em PDF (Configurações › Dados): totais por padrão, lista e saldos opcionais | 2026-11-25 | ✅ concluído |
+| [0056](0056-cartao-com-credito.md) | Cartão com crédito (pagamentos acima das compras) deixa de aparecer como "em aberto" negativo: tela do cartão, pagar fatura, lista, Situação e fim da importação | 2026-11-28 | ✅ concluído |
+| [0057](0057-arquivos-menores.md) | Arquivos menores com modularização de verdade: repositório, formulário de lançamento, tela do mês, conta, pagar fatura, importação (sem `part` de tamanho) | 2026-11-28 | ✅ concluído |
+| [0058](0058-camadas.md) | Regras de camadas escritas (docs/ARQUITETURA.md) e verificadas no CI (tool/camadas.dart, exceções que só encolhem) | 2026-11-28 | ✅ concluído |
+| [0059](0059-relatorio-e-previa.md) | Achados do roteiro no emulador: o relatório em PDF falhava (provedor descartado) e a prévia das parcelas dizia o mês da data, não o da fatura | 2026-11-28 | ✅ concluído |
 | [0027](0027-juros-percentual.md) | Pagar fatura com juros em %: seletor R$ ou %, valor calculado ao vivo sobre o em aberto | 2026-11-25 | ✅ concluído |
 
 ## Backlog

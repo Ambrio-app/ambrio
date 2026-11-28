@@ -13,36 +13,13 @@ import '../../accounts/presentation/accounts_providers.dart';
 import '../data/entries_repository.dart';
 import '../domain/entry_type.dart';
 import '../domain/payment_rules.dart' show interestFromRate;
+import 'bill_interest_field.dart';
 import 'bill_payment_summary.dart';
 import 'entry_account_chips.dart';
 import 'entry_amount_field.dart';
 import 'entry_form_logic.dart';
 import 'entry_money_rule.dart';
 import 'entry_persistence.dart';
-
-/// Botão "Pagar fatura" da tela de um cartão (abre [BillPaymentScreen]).
-class PayBillButton extends StatelessWidget {
-  const PayBillButton({super.key, required this.cardId, this.enabled = true});
-
-  final int cardId;
-
-  /// Desligado enquanto há alterações sem salvar na tela do cartão (um ajuste de saldo
-  /// pendente seria calculado depois do pagamento e o desfaria).
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8),
-    child: Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: FilledButton.tonalIcon(
-        icon: const Icon(Icons.payments_outlined),
-        label: const Text('Pagar fatura'),
-        onPressed: enabled ? () => context.push(BillPaymentScreen.pathFor(cardId)) : null,
-      ),
-    ),
-  );
-}
 
 /// Pagar a fatura de um cartão (feat 0042): tela própria, aberta a partir do
 /// cartão, com o valor em aberto já preenchido. Mesma regra e mesmo tipo
@@ -172,7 +149,6 @@ class _BillPaymentScreenState extends ConsumerState<BillPaymentScreen> {
     final checking = accounts.where((a) => !a.kind.isCard).toList();
     final open = -(balances[card.id] ?? 0);
     _open = open;
-    final rateBps = PercentInputFormatter.parse(_interest.text);
 
     // Valor já preenchido com o em aberto (uma vez), e a conta dona já escolhida.
     if (!_filled) {
@@ -211,8 +187,13 @@ class _BillPaymentScreenState extends ConsumerState<BillPaymentScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                'Não há fatura em aberto neste cartão. Se o banco cobrou juros, multa ou anuidade, '
-                'informe abaixo para pagar.',
+                open < 0
+                    // Pagamentos acima das compras lançadas: crédito, não dívida (feat 0056).
+                    ? 'Este cartão está com ${Formatters.money(-open)} de crédito: os pagamentos passaram das '
+                          'compras lançadas, então não há nada a pagar agora. Compras novas abatem esse crédito. '
+                          'Se o banco cobrou juros, multa ou anuidade, informe abaixo para pagar.'
+                    : 'Não há fatura em aberto neste cartão. Se o banco cobrou juros, multa ou anuidade, '
+                          'informe abaixo para pagar.',
                 style: theme.textTheme.bodyLarge,
               ),
             ),
@@ -233,40 +214,17 @@ class _BillPaymentScreenState extends ConsumerState<BillPaymentScreen> {
               onSelect: (id) => setState(() => _fromId = id),
             ),
             const SizedBox(height: 16),
-            // O banco informa a diferença em R$ ou em taxa (ex.: 2,5% ao mês): escolhe-se como digitar.
-            // Em %, a conta é sobre o em aberto, então só faz sentido com algo em aberto.
-            if (open > 0) ...[
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Juros em R\$')),
-                  ButtonSegment(value: true, label: Text('Juros em %')),
-                ],
-                selected: {_interestInPercent},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) => setState(() {
-                  _interestInPercent = s.single;
-                  _interest.clear();
-                  _error = null;
-                }),
-              ),
-              const SizedBox(height: 12),
-            ],
-            TextField(
+            BillInterestField(
               controller: _interest,
-              keyboardType: TextInputType.number,
-              inputFormatters: [if (_interestInPercent && open > 0) PercentInputFormatter() else CentsInputFormatter()],
-              decoration: InputDecoration(
-                label: const Text('Juros e encargos desta fatura (opcional)', maxLines: 2),
-                hintText: _interestInPercent && open > 0 ? '0,00 %' : 'R\$ 0,00',
-                helperText: _interestInPercent && open > 0
-                    ? (rateBps > 0
-                          ? '${PercentInputFormatter.label(rateBps)}% de ${Formatters.money(open)} em aberto = ${Formatters.money(_interestCents)}. Vira um gasto no cartão.'
-                          : 'A taxa do banco (ex.: 2,5% ao mês) sobre o que está em aberto. Vira um gasto no cartão.')
-                    : 'Se a fatura do banco veio maior que o em aberto no app, coloque aqui a '
-                          'diferença (juros, multa, IOF). Ela vira um gasto no cartão.',
-                helperMaxLines: 3,
-              ),
-              onChanged: (_) => setState(() => _error = null),
+              openCents: open,
+              inPercent: _interestInPercent,
+              interestCents: _interestCents,
+              onModeChanged: (percent) => setState(() {
+                _interestInPercent = percent;
+                _interest.clear();
+                _error = null;
+              }),
+              onChanged: () => setState(() => _error = null),
             ),
             BillPaymentSummary(openCents: open, paidCents: paid, interestCents: _interestCents),
             const SizedBox(height: 8),

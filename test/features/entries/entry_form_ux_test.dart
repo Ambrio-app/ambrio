@@ -83,7 +83,7 @@ void main() {
   Finder typeChip(String label) => find.widgetWithText(ChoiceChip, label);
 
   group('tipos em grade fixa', () {
-    testWidgets('cada tipo fica no mesmo lugar, qualquer que seja o escolhido', (tester) async {
+    testWidgets('tipos em grade fixa: mesmo lugar ao trocar, duas linhas, alinhados à esquerda', (tester) async {
       await openNewEntry(tester);
       final labels = ['Despesa', 'Entrada', 'Transferência'];
       Map<String, Offset> positions() => {for (final l in labels) l: tester.getTopLeft(typeChip(l))};
@@ -94,11 +94,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(positions(), inicial, reason: 'ao escolher "$chosen" algum tipo mudou de lugar');
       }
-    });
 
-    testWidgets('em duas linhas (dois e um), alinhados à esquerda; pagar fatura tem tela própria', (tester) async {
-      await openNewEntry(tester);
-
+      // Em duas linhas (dois e um), alinhados à esquerda; pagar fatura tem tela própria.
       final despesa = tester.getRect(typeChip('Despesa'));
       final entrada = tester.getRect(typeChip('Entrada'));
       final transf = tester.getRect(typeChip('Transferência'));
@@ -135,22 +132,16 @@ void main() {
       expect(find.textContaining('Salvo:'), findsNothing, reason: 'some quando começa o próximo');
       // A conta escolhida continua escolhida (é o que costuma se repetir).
       expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Bradesco')).selected, isTrue);
-    });
 
-    testWidgets('dá para lançar vários seguidos', (tester) async {
-      await openNewEntry(tester);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Bradesco'));
-      await tester.pumpAndSettle();
-
-      for (final (cents, name) in [('500', 'Pão'), ('1200', 'Táxi'), ('9900', 'Livro')]) {
+      // E dá para lançar vários seguidos.
+      for (final (cents, name) in [('500', 'Pão'), ('1200', 'Táxi')]) {
         await tester.enterText(find.widgetWithText(TextField, 'Valor'), cents);
         await tester.enterText(find.widgetWithText(TextField, 'Descrição'), name);
         await tester.pump();
         await tester.tap(find.text('Salvar e novo'));
         await tester.pumpAndSettle();
       }
-
-      expect((await savedExpenses()).map((e) => e.description).toSet(), {'Pão', 'Táxi', 'Livro'});
+      expect((await savedExpenses()).map((e) => e.description).toSet(), {'Café', 'Pão', 'Táxi'});
     });
 
     testWidgets('sem valor não grava e mostra o erro, como o Salvar', (tester) async {
@@ -210,8 +201,9 @@ void main() {
       ),
     );
 
-    testWidgets('exclui na hora, sem diálogo, e avisa com a opção Desfazer', (tester) async {
+    testWidgets('exclui na hora, sem diálogo, avisa com Desfazer, e o Desfazer devolve como era', (tester) async {
       final id = await saveOne();
+      final before = (await entries.find(id))!;
       await openEdit(tester, id);
 
       await tester.tap(find.byTooltip('Excluir lançamento'));
@@ -221,15 +213,8 @@ void main() {
       expect(await entries.find(id), equals(null));
       expect(find.text('Lançamento excluído.'), findsOneWidget);
       expect(find.text('Desfazer'), findsOneWidget);
-    });
 
-    testWidgets('Desfazer devolve o lançamento como era', (tester) async {
-      final id = await saveOne();
-      final before = (await entries.find(id))!;
-      await openEdit(tester, id);
-      await tester.tap(find.byTooltip('Excluir lançamento'));
-      await tester.pumpAndSettle();
-
+      // Desfazer devolve o lançamento como era.
       await tester.tap(find.text('Desfazer'));
       await tester.pumpAndSettle();
 

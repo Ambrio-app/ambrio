@@ -108,10 +108,13 @@ void main() {
       expect(pdfSafe('Açaí · Café da Mãe'), 'Açaí · Café da Mãe');
     });
 
-    test('troca o que a fonte padrão não tem (emoji, seta, aspas curvas) por ?', () {
+    test('troca o emoji, que a fonte padrão não tem, por ?', () {
       expect(pdfSafe('Pizza 🍕'), 'Pizza ?');
-      expect(pdfSafe('A → B'), 'A ? B');
-      expect(pdfSafe('“oi”'), '?oi?');
+    });
+
+    test('seta e aspas curvas ganham um equivalente simples (achado no emulador)', () {
+      expect(pdfSafe('Bradesco → fatura Nubank'), 'Bradesco > fatura Nubank');
+      expect(pdfSafe('“oi”'), '"oi"');
     });
 
     test('quebra de linha e tabulação viram espaço', () {

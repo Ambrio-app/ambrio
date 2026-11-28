@@ -17,7 +17,7 @@ Future<void> saveEntryWithInterest(
   int currentInstallment = 1,
 }) async {
   if (installments > 1) {
-    await repo.saveInstallments(draft, count: installments, current: currentInstallment);
+    await repo.installments.save(draft, count: installments, current: currentInstallment);
     return;
   }
   if (interestCents <= 0) {

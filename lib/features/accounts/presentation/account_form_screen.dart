@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../entries/presentation/bill_payment_screen.dart';
+import '../../entries/presentation/pay_bill_button.dart';
 import '../../../core/database/repositories.dart';
-import '../../../core/utils/formatters.dart';
 import '../data/accounts_repository.dart';
+import '../domain/account_day_field.dart';
 import '../domain/account_kind.dart';
 import 'account_balance_tile.dart';
 import 'account_card_fields.dart';
+import 'account_form_dialogs.dart';
+import 'account_kind_picker.dart';
 import 'accounts_providers.dart';
 import 'adjust_balance_dialog.dart';
 
@@ -51,8 +53,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   /// Só cartão: a conta dona dele (obrigatória desde a feat 0006).
   int? _ownerId;
 
-  /// Só cartão: a compra feita no dia do fechamento fica na fatura atual
-  /// (`true`) ou vai para a próxima. Cartão novo começa em "atual".
+  /// Só cartão: a compra do dia do fechamento fica na fatura atual (`true`) ou vai para a próxima.
   bool _closingInCurrent = true;
 
   /// Valores como vieram do banco, para saber se há alteração não salva.
@@ -123,27 +124,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     });
   }
 
-  /// `null` = campo vazio; `-1` = preenchido com algo fora de 1..31.
-  int? _day(TextEditingController c) {
-    if (c.text.isEmpty) return null;
-    final day = int.tryParse(c.text);
-    return (day != null && day >= 1 && day <= 31) ? day : -1;
-  }
+  String? get _nameError => _submitted && _name.text.trim().isEmpty ? 'Informe o nome' : null;
 
-  String? get _nameError =>
-      _submitted && _name.text.trim().isEmpty ? 'Informe o nome' : null;
+  String? get _closingError => _submitted ? closingDayError(_closingDay.text) : null;
 
-  String? get _closingError {
-    if (!_submitted) return null;
-    return switch (_day(_closingDay)) {
-      null => 'Informe o dia de fechamento',
-      -1 => 'Um dia de 1 a 31',
-      _ => null,
-    };
-  }
-
-  String? get _dueError =>
-      _submitted && _day(_dueDay) == -1 ? 'Um dia de 1 a 31' : null;
+  String? get _dueError => _submitted ? dueDayError(_dueDay.text) : null;
 
   String? get _ownerError =>
       _submitted && _ownerId == null ? 'Escolha a conta que paga a fatura deste cartão' : null;
@@ -156,7 +141,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       canPop: _leaving || !_isDirty,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        if (await _confirmDiscard() && mounted) _leave();
+        if (await confirmDiscardAccountChanges(context) && mounted) _leave();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -188,23 +173,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                     if (isCard) PayBillButton(cardId: widget.accountId!, enabled: _pendingAdjust == null),
                     const SizedBox(height: 16),
                   ],
-                  SegmentedButton<AccountKind>(
-                    segments: [
-                      for (final kind in AccountKind.values)
-                        ButtonSegment(
-                          value: kind,
-                          label: Text(kind.label),
-                          enabled: !_isEditing,
-                        ),
-                    ],
-                    selected: {_kind},
-                    onSelectionChanged: (s) => setState(() => _kind = s.single),
+                  AccountKindPicker(
+                    kind: _kind,
+                    isEditing: _isEditing,
+                    onChanged: (k) => setState(() => _kind = k),
                   ),
-                  if (_isEditing)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text('O tipo não muda depois de criado.'),
-                    ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _name,
@@ -257,29 +230,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     setState(() => _pendingAdjust = target);
   }
 
-  Future<bool> _confirmDiscard() async {
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Descartar alterações?'),
-        content: const Text(
-          'Você mudou esta conta e não salvou. Sair agora descarta as mudanças.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Continuar editando'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Descartar'),
-          ),
-        ],
-      ),
-    );
-    return discard == true;
-  }
-
   Future<void> _save() async {
     setState(() => _submitted = true);
     final hasErrors =
@@ -294,8 +244,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final repo = ref.read(accountsRepositoryProvider);
     // O SnackBar aparece na tela de trás: pega o messenger antes de sair.
     final messenger = ScaffoldMessenger.of(context);
-    final closing = _kind.isCard ? _day(_closingDay) : null;
-    final due = _kind.isCard ? _day(_dueDay) : null;
+    final closing = _kind.isCard ? parseDayField(_closingDay.text) : null;
+    final due = _kind.isCard ? parseDayField(_dueDay.text) : null;
     final adjusting = _pendingAdjust != null;
     try {
       var delta = 0;
@@ -322,16 +272,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       if (!mounted) return;
       _leave();
       if (adjusting) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              delta == 0
-                  ? 'Conta salva. O saldo já batia; nenhum ajuste registrado.'
-                  : 'Conta salva. Ajuste de ${delta > 0 ? '+' : '−'} '
-                        '${Formatters.money(delta.abs())} registrado.',
-            ),
-          ),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(accountSavedAdjustmentMessage(delta))));
       }
     } catch (e) {
       if (!mounted) return;
@@ -343,50 +284,17 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   }
 
   Future<void> _delete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Excluir conta?'),
-        content: const Text('Não dá para desfazer.'),
-        actions: [
-          TextButton(
-            onPressed: () => context.pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => context.pop(true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    if (!await confirmDeleteAccount(context) || !mounted) return;
 
     try {
       await ref.read(accountsRepositoryProvider).delete(widget.accountId!);
       if (mounted) _leave();
     } on AccountInUseException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Esta conta tem ${e.entryCount} '
-            '${e.entryCount == 1 ? 'lançamento' : 'lançamentos'}. '
-            'Exclua-${e.entryCount == 1 ? 'o' : 'os'} antes de excluir a conta.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(accountInUseMessage(e))));
     } on AccountHasCardsException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Esta conta é dona de ${e.cardCount} '
-            '${e.cardCount == 1 ? 'cartão' : 'cartões'}. '
-            'Passe ${e.cardCount == 1 ? 'o cartão' : 'os cartões'} para outra conta antes.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(accountHasCardsMessage(e))));
     }
   }
 }

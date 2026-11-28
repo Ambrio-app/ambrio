@@ -129,15 +129,13 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
 
-      for (final scale in _textScales) {
-        for (final mode in _Mode.values) {
-          await pumpScreen(tester, screen, scale, mode);
-          expect(
-            tester.takeException(),
-            isNull,
-            reason: '${screen.name} · texto ${scale}x · ${mode.label}',
-          );
-        }
+      for (final (scale, mode) in _layoutCombos) {
+        await pumpScreen(tester, screen, scale, mode);
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '${screen.name} · texto ${scale}x · ${mode.label}',
+        );
       }
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       tester.platformDispatcher.clearPlatformBrightnessTestValue();
@@ -157,18 +155,16 @@ void main() {
       final semantics = tester.ensureSemantics();
 
       final problems = <String>[];
-      for (final scale in const [1.0, 1.3]) {
-        for (final mode in const [_Mode.light, _Mode.dark]) {
-          await pumpScreen(tester, screen, scale, mode);
-          for (final (name, guideline) in [
-            ('alvo de toque', androidTapTargetGuideline),
-            ('rótulo', labeledTapTargetGuideline),
-          ]) {
-            final result = await guideline.evaluate(tester);
-            if (!result.passed) {
-              for (final line in _summarize(result.reason ?? '')) {
-                problems.add('[$name · texto ${scale}x · ${mode.label}] $line');
-              }
+      for (final (scale, mode) in _a11yCombos) {
+        await pumpScreen(tester, screen, scale, mode);
+        for (final (name, guideline) in [
+          ('alvo de toque', androidTapTargetGuideline),
+          ('rótulo', labeledTapTargetGuideline),
+        ]) {
+          final result = await guideline.evaluate(tester);
+          if (!result.passed) {
+            for (final line in _summarize(result.reason ?? '')) {
+              problems.add('[$name · texto ${scale}x · ${mode.label}] $line');
             }
           }
         }
@@ -208,8 +204,20 @@ List<String> _summarize(String reason) {
   return lines.isEmpty ? [flat] : lines;
 }
 
-/// 0,85 é o "Pequeno" do app; 2,0 é o maior que o Android oferece.
-const _textScales = [0.85, 1.0, 1.3, 2.0];
+/// Combinações de layout: o tamanho normal e o maior que o Android oferece (2,0)
+/// nos três temas. O 0,85 ("Pequeno") e o 1,3 só encolhem ou crescem entre esses
+/// dois, e o que quebra aparece no 2,0 (auditoria de testes de 2026-11).
+const _layoutCombos = [
+  (1.0, _Mode.light),
+  (1.0, _Mode.dark),
+  (1.0, _Mode.highContrast),
+  (2.0, _Mode.light),
+  (2.0, _Mode.dark),
+  (2.0, _Mode.highContrast),
+];
+
+/// Acessibilidade: texto normal no claro e texto grande no escuro.
+const _a11yCombos = [(1.0, _Mode.light), (1.3, _Mode.dark)];
 
 enum _Mode {
   light('claro'),

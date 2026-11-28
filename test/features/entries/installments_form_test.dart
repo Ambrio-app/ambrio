@@ -3,6 +3,8 @@ import 'package:ambrio/core/database/app_database.dart';
 import 'package:ambrio/core/database/database_provider.dart';
 import 'package:ambrio/core/utils/clock.dart';
 import 'package:ambrio/core/utils/formatters.dart';
+import 'package:ambrio/core/utils/year_month.dart';
+import 'package:ambrio/features/entries/presentation/installments_field.dart';
 import 'package:ambrio/core/widgets/money_text.dart';
 import 'package:ambrio/core/widgets/tour_target.dart';
 import 'package:ambrio/features/accounts/data/accounts_repository.dart';
@@ -91,7 +93,7 @@ void main() {
     expect(find.textContaining('Parcelamento ainda não existe'), findsNothing);
   });
 
-  testWidgets('a prévia mostra o valor de cada parcela, o intervalo e o mês da última', (tester) async {
+  testWidgets('a prévia mostra valor, intervalo e mês da última, e salvar em 3x grava três parcelas', (tester) async {
     await openApp(tester);
     await openNewEntry(tester);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Nubank · cartão do Bradesco'));
@@ -106,16 +108,10 @@ void main() {
     );
     expect(find.textContaining('Parcelas 1/3 a 3/3'), findsOneWidget);
     expect(find.textContaining('a última em janeiro de 2027'), findsOneWidget);
-  });
 
-  testWidgets('salvar uma compra em 3x grava três parcelas, uma por mês', (tester) async {
-    await openApp(tester);
-    await openNewEntry(tester);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Nubank · cartão do Bradesco'));
-    await tester.pumpAndSettle();
+    // Salvar em 3x grava três parcelas, uma por mês.
     await tester.enterText(find.byType(TextField).first, '60000');
     await tester.enterText(find.widgetWithText(TextField, 'Descrição'), 'Geladeira');
-    await pickInstallments(tester, '3x');
     await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
     await tester.pumpAndSettle();
 
@@ -141,7 +137,7 @@ void main() {
   });
 
   testWidgets('"Parcelas a vencer" aparece na Situação e some com o olhinho fechado', (tester) async {
-    await repo.saveInstallments(
+    await repo.installments.save(
       EntryDraft(accountId: card, type: EntryType.expense, description: 'Geladeira', amountCents: 60000, date: now),
       count: 3,
     );
@@ -159,7 +155,7 @@ void main() {
   });
 
   testWidgets('excluir uma parcela pergunta se é só ela ou a compra inteira', (tester) async {
-    final ids = await repo.saveInstallments(
+    final ids = await repo.installments.save(
       EntryDraft(accountId: card, type: EntryType.expense, description: 'Geladeira', amountCents: 60000, date: now),
       count: 3,
     );
@@ -185,7 +181,7 @@ void main() {
   });
 
   testWidgets('excluir só esta parcela deixa as outras', (tester) async {
-    await repo.saveInstallments(
+    await repo.installments.save(
       EntryDraft(accountId: card, type: EntryType.expense, description: 'Geladeira', amountCents: 60000, date: now),
       count: 3,
     );
@@ -198,5 +194,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await db.select(db.entries).get(), hasLength(2));
+  });
+
+  // Achado no emulador (2026-11-28): compra no dia 28 com o cartão fechando dia 26 cai na
+  // fatura de dezembro; a última de 3 parcelas é a de fevereiro, não a de janeiro.
+  testWidgets('a prévia diz a fatura da última parcela, e não o mês da data da compra', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: InstallmentsField(
+            count: 3,
+            current: 1,
+            totalCents: 60000,
+            date: DateTime(2026, 11, 28),
+            firstMonth: const YearMonth(2026, 12),
+            onCountChanged: (_) {},
+            onCurrentChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('a última em fevereiro de 2027'), findsOneWidget);
   });
 }

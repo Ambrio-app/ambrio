@@ -1,22 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/database/repositories.dart';
 import '../../../core/widgets/app_drawer.dart';
 import '../../../core/widgets/double_back_to_exit.dart';
 import '../../accounts/presentation/accounts_providers.dart';
-import '../../entries/domain/competence.dart';
-import '../../entries/presentation/month_providers.dart';
 import '../../settings/presentation/ai_consent_sheet.dart';
 import '../data/llm_table_locator.dart';
 import '../data/xlsx_workbook.dart';
-import '../domain/build_import_plan.dart';
 import '../domain/import_error_message.dart';
 import '../domain/import_plan.dart';
 import '../domain/parsed_row.dart';
 import 'import_banners.dart';
 import 'import_done_step.dart';
 import 'import_map_banks_step.dart';
+import 'import_operations.dart';
 import 'import_pick_file_step.dart';
 import 'import_pick_sheet_step.dart';
 import 'import_preview_step.dart';
@@ -207,38 +204,14 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       _missingKey = false;
     });
     try {
-      final grid = _workbook!.readSheet(name);
-      final located = await extractTablesWithAi(
-        grid,
-        sheetName: name,
-        locator: ref.read(llmTableLocatorProvider),
-      );
-      final parsed = parseSheet(located.tables);
-
-      // Inclui o destino das transferências e o cartão das faturas, que podem
-      // nem ter compra nenhuma na aba.
-      final pairs = parsed.mappingPairs;
-
-      // Já deixa escolhido o que dá para adivinhar: conta com o mesmo nome do
-      // banco, ou o que ficou salvo de uma importação anterior. Sem isso, quem
-      // importa dez abas do histórico refaz o mesmo mapeamento dez vezes.
-      final mappings = ref.read(importMappingRepositoryProvider);
-      final accounts = await ref.read(accountsProvider.future);
-      for (final (banco, tipo) in pairs) {
-        final suggestion = await mappings.suggest(banco, tipo, accounts);
-        if (suggestion != null) {
-          _mapped[bankMappingKey(banco, tipo)] = suggestion.id;
-        }
-      }
-
+      final load = await loadSheet(ref, _workbook!, name, _mapped);
       if (!mounted) return;
       setState(() {
-        _skipped
-            .clear(); // "não importar" vale só para a aba em que foi escolhido
+        _skipped.clear(); // "não importar" vale só para a aba em que foi escolhido
         _sheetName = name;
-        _parsed = parsed;
-        _pairs = pairs;
-        _fallbackNote = located.note;
+        _parsed = load.parsed;
+        _pairs = load.pairs;
+        _fallbackNote = load.fallbackNote;
         _busy = false;
         _step = _Step.mapBanks;
       });
@@ -251,31 +224,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
 
   Future<void> _buildPlan() async {
     setState(() => _busy = true);
-    final parsed = _parsed!;
-    final entries = ref.read(entriesRepositoryProvider);
-    final mappingRepo = ref.read(importMappingRepositoryProvider);
-
-    final plan = await buildImportPlan(
-      parsed: parsed,
-      mapped: _mapped,
-      skipped: _skipped,
-      isDuplicate: (d) => entries.hasDuplicate(
-        accountId: d.accountId,
-        toAccountId: d.toAccountId,
-        type: d.type,
-        description: d.description,
-        amountCents: d.amountCents,
-        date: d.date,
-      ),
-    );
-
-    // Só os pares desta aba: `_mapped` pode ter sobras de uma aba escolhida
-    // antes (o usuário volta e troca de aba).
-    for (final (nome, tipo) in _pairs) {
-      final accountId = _mapped[bankMappingKey(nome, tipo)];
-      if (accountId != null) await mappingRepo.remember(nome, tipo, accountId);
-    }
-
+    final plan = await buildPlanFor(ref, parsed: _parsed!, mapped: _mapped, skipped: _skipped, pairs: _pairs);
     if (!mounted) return;
     setState(() {
       _plan = plan.rows;
@@ -295,38 +244,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       _errorDetail = null;
       _missingKey = false;
     });
-    final included = _plan.where((p) => p.include).toList();
     try {
-      await ref.read(entriesRepositoryProvider).saveAll([
-        for (final p in included) p.toDraft(),
-      ]);
-
-      // Leva a tela do mês para o mês da maioria dos lançamentos importados.
-      final startDay = await ref.read(monthStartDayProvider.future);
-      final accounts = await ref.read(accountsProvider.future);
-      final counts = <dynamic, int>{};
-      for (final p in included) {
-        final account = accounts.where((a) => a.id == p.accountId).firstOrNull;
-        if (account == null) continue;
-        final competence = competenceForAccount(
-          date: p.row.data,
-          kind: account.kind,
-          closingDay: account.closingDay,
-          closingDayInCurrent: account.closingDayInCurrent,
-          monthStartDay: startDay,
-        );
-        counts[competence] = (counts[competence] ?? 0) + 1;
-      }
-      if (counts.isNotEmpty) {
-        final month = counts.entries
-            .reduce((a, b) => a.value >= b.value ? a : b)
-            .key;
-        ref.read(selectedMonthProvider.notifier).select(month);
-      }
-
+      final saved = await saveImport(ref, _plan);
       if (!mounted) return;
       setState(() {
-        _savedCount = included.length;
+        _savedCount = saved;
         _busy = false;
         _step = _Step.done;
       });
@@ -334,6 +256,4 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       _fail(e, 'gravar os lançamentos');
     }
   }
-
-  // --- Passo 5: concluído ----------------------------------------------------
 }

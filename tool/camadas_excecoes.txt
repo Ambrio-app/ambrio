@@ -1,0 +1,25 @@
+# Violações de camada que já existiam quando a verificação nasceu (docs/ARQUITETURA.md).
+# Uma linha por violação. A lista SÓ ENCOLHE: violação nova falha e a que foi consertada precisa sair daqui.
+#
+# 1) O domínio da importação lê tipos da planilha que moram em data (SheetGrid, RawTableRow...): mover esses
+#    tipos para domain tira as cinco linhas.
+# 2) O pedaço "IA" (consentimento, cartões de configuração, controlador) vive em settings, mas a importação
+#    depende dele: extrair uma feature `ai` desfaz o ciclo import <-> settings.
+# 3) A tela do mês usa o aviso de privacidade e atalhos para Configurações e Importar: levar o aviso para entries
+#    e navegar por rota (caminho em texto) resolve.
+# 4) appearance.dart usa ThemeMode do Flutter: troca por um enum próprio se um dia isso incomodar.
+lib/features/entries/presentation/month_body.dart -> lib/features/settings/presentation/data_settings_screen.dart (feature de baixo importa a de cima)
+lib/features/entries/presentation/month_body.dart -> lib/features/settings/presentation/privacy_notice.dart (feature de baixo importa a de cima)
+lib/features/entries/presentation/month_situation_widgets.dart -> lib/features/import/presentation/import_screen.dart (feature de baixo importa a de cima)
+lib/features/entries/presentation/month_situation_widgets.dart -> lib/features/settings/presentation/data_settings_screen.dart (feature de baixo importa a de cima)
+lib/features/import/domain/import_error_message.dart -> lib/features/import/data/llm_table_locator.dart (domain importa data)
+lib/features/import/domain/import_error_message.dart -> lib/features/import/data/xlsx_workbook.dart (domain importa data)
+lib/features/import/domain/parse_sheet.dart -> lib/features/import/data/spreadsheet_tables.dart (domain importa data)
+lib/features/import/domain/parse_sheet.dart -> lib/features/import/data/xlsx_workbook.dart (domain importa data)
+lib/features/import/domain/sheet_cells.dart -> lib/features/import/data/xlsx_workbook.dart (domain importa data)
+lib/features/import/presentation/import_banners.dart -> lib/features/settings/presentation/ai_settings_screen.dart (feature de baixo importa a de cima)
+lib/features/import/presentation/import_pick_file_step.dart -> lib/features/settings/presentation/ai_settings_screen.dart (feature de baixo importa a de cima)
+lib/features/import/presentation/import_pick_file_step.dart -> lib/features/settings/presentation/ai_slots_controller.dart (feature de baixo importa a de cima)
+lib/features/import/presentation/import_providers.dart -> lib/features/settings/presentation/ai_consent_sheet.dart (feature de baixo importa a de cima)
+lib/features/import/presentation/import_screen.dart -> lib/features/settings/presentation/ai_consent_sheet.dart (feature de baixo importa a de cima)
+lib/features/settings/domain/appearance.dart -> package:flutter/material.dart (domain importa framework)

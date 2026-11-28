@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/year_month.dart';
+
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/cents_input_formatter.dart';
 import '../domain/entry_type.dart';
@@ -46,6 +48,7 @@ class EntryFormFields extends StatelessWidget {
     required this.onInterestChanged,
     required this.onPickDate,
     required this.onDescriptionTyped,
+    this.competence,
     this.installments = 1,
     this.currentInstallment = 1,
     this.onInstallmentsChanged,
@@ -56,6 +59,9 @@ class EntryFormFields extends StatelessWidget {
   final List<Account> accounts;
   final Account? account;
   final Account? toAccount;
+
+  /// A fatura (ou mês) em que cai a parcela escolhida (a que está na data do formulário).
+  final YearMonth? competence;
   final Map<int, int> balances;
   final TextEditingController amount;
   final FocusNode amountFocus;
@@ -148,6 +154,7 @@ class EntryFormFields extends StatelessWidget {
             current: currentInstallment,
             totalCents: paidCents,
             date: date,
+            firstMonth: competence,
             onCountChanged: onInstallmentsChanged!,
             onCurrentChanged: onCurrentInstallmentChanged!,
           ),

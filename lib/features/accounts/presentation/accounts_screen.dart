@@ -128,8 +128,11 @@ class _AccountTile extends ConsumerWidget {
       // Saldo de hoje na conta; no cartão, o que está em aberto (feat 0042).
       trailing: balance == null
           ? null
-          : (account.kind.isCard && balance >= 0)
+          : (account.kind.isCard && balance == 0)
           ? const Text('sem fatura', style: TextStyle(fontFeatures: [FontFeature.tabularFigures()]))
+          : (account.kind.isCard && balance > 0)
+          // Pagamentos acima das compras lançadas: é crédito, não "em aberto" negativo (feat 0056).
+          ? MoneyText(balance, prefix: 'crédito ', style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]))
           : MoneyText(
               account.kind.isCard ? -balance : balance,
               suffix: account.kind.isCard ? ' em aberto' : '',
