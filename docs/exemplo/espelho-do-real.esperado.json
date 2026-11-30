@@ -11,7 +11,13 @@
         "headerRow": 18,
         "startCol": 15
       },
+      "gastosRecorrentes": {
+        "headerRow": 18,
+        "startCol": 8
+      },
       "contagens": {
+        "recorrentes": 1,
+        "recorrentesIgnorados": 0,
         "despesas": 4,
         "entradas": 2,
         "transfers": 2,
@@ -20,6 +26,7 @@
         "rowErrors": 0
       },
       "totaisCents": {
+        "recorrentes": 9990,
         "despesas": 32830,
         "entradas": 580000,
         "transfers": 55000,
@@ -35,7 +42,13 @@
         "headerRow": 18,
         "startCol": 15
       },
+      "gastosRecorrentes": {
+        "headerRow": 18,
+        "startCol": 8
+      },
       "contagens": {
+        "recorrentes": 2,
+        "recorrentesIgnorados": 1,
         "despesas": 2,
         "entradas": 1,
         "transfers": 0,
@@ -44,6 +57,7 @@
         "rowErrors": 0
       },
       "totaisCents": {
+        "recorrentes": 14980,
         "despesas": 12280,
         "entradas": 500000,
         "transfers": 0,

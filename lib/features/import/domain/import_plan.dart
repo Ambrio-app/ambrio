@@ -5,6 +5,30 @@ import 'parsed_row.dart';
 /// Por que a linha veio desmarcada por padrão na prévia.
 enum ImportSkipReason { duplicate, suspiciousDate }
 
+/// Um recorrente a criar a partir da tabela "Gastos Recorrentes" da aba mais recente (feat 0032).
+/// Já nasce marcado como lançado no mês da aba ([generatedThrough]): o app continua do mês seguinte.
+class RecurrenceTemplate {
+  RecurrenceTemplate({
+    required this.row,
+    required this.accountId,
+    required this.include,
+    this.alreadyExists = false,
+  });
+
+  final ParsedRow row;
+  final int accountId;
+  bool include;
+
+  /// Já há um recorrente igual (mesma descrição, conta e dia): vem desmarcado.
+  final bool alreadyExists;
+
+  String get description => row.nome;
+  int get dayOfMonth => row.recurringDay!;
+
+  /// A data já importada desse mês; o primeiro lançamento do app é o do mês seguinte.
+  DateTime get generatedThrough => row.data;
+}
+
 /// Uma linha já pronta para virar um `EntryDraft` — falta só o usuário
 /// confirmar. As contas já foram resolvidas pelo mapeamento (passo 3 do
 /// fluxo); `include` é editável na prévia (passo 4).
@@ -18,6 +42,8 @@ class ImportPlanRow {
     this.note,
     required this.include,
     this.reason,
+    this.sheetName,
+    this.recurringDay,
   });
 
   final ParsedRow row;
@@ -39,6 +65,13 @@ class ImportPlanRow {
 
   bool include;
   final ImportSkipReason? reason;
+
+  /// A aba de onde a linha veio. Só preenchido quando se importam **várias** abas de uma vez
+  /// (feat 0029); com uma aba só fica nulo.
+  final String? sheetName;
+
+  /// Veio de "Gastos Recorrentes" (feat 0032): o dia do mês. Nulo nas demais.
+  final int? recurringDay;
 
   EntryDraft toDraft() => EntryDraft(
     accountId: accountId,

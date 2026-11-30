@@ -11,7 +11,13 @@
         "headerRow": 12,
         "startCol": 0
       },
+      "gastosRecorrentes": {
+        "headerRow": 2,
+        "startCol": 8
+      },
       "contagens": {
+        "recorrentes": 1,
+        "recorrentesIgnorados": 0,
         "despesas": 2,
         "entradas": 2,
         "transfers": 0,
@@ -20,6 +26,7 @@
         "rowErrors": 0
       },
       "totaisCents": {
+        "recorrentes": 9000,
         "despesas": 134030,
         "entradas": 429000,
         "transfers": 0,

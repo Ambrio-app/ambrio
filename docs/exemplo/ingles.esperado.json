@@ -12,6 +12,8 @@
         "startCol": 9
       },
       "contagens": {
+        "recorrentes": 0,
+        "recorrentesIgnorados": 0,
         "despesas": 4,
         "entradas": 2,
         "transfers": 0,
@@ -20,6 +22,7 @@
         "rowErrors": 0
       },
       "totaisCents": {
+        "recorrentes": 0,
         "despesas": 32830,
         "entradas": 580000,
         "transfers": 0,

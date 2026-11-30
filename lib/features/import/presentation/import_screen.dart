@@ -8,7 +8,7 @@ import '../../settings/presentation/ai_consent_sheet.dart';
 import '../data/llm_table_locator.dart';
 import '../data/xlsx_workbook.dart';
 import '../domain/import_error_message.dart';
-import '../domain/import_plan.dart';
+import '../domain/build_import_plan.dart' show ImportPlan;
 import '../domain/parsed_row.dart';
 import 'import_banners.dart';
 import 'import_done_step.dart';
@@ -18,8 +18,9 @@ import 'import_pick_file_step.dart';
 import 'import_pick_sheet_step.dart';
 import 'import_preview_step.dart';
 import 'import_providers.dart';
+import 'import_session.dart';
 
-/// Importar lançamentos de uma aba da planilha — uma aba (mês) por vez.
+/// Importar lançamentos de uma ou várias abas (meses) da planilha.
 ///
 /// Fluxo em passos dentro da mesma tela (não sub-rotas: é uma feature de uso
 /// ocasional, não precisa inflar o router): escolher arquivo -> escolher aba
@@ -49,13 +50,14 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   /// Preenchida quando a reserva respondeu no lugar do provedor principal.
   String? _fallbackNote;
 
-  /// Linhas que o mapeamento escolhido impede de importar (ex.: origem e
-  /// destino da transferência na mesma conta) — somam-se aos erros de leitura.
-  List<String> _planErrors = const [];
-
   XlsxWorkbook? _workbook;
-  String? _sheetName;
-  ParsedSheetData? _parsed;
+
+  /// O que já foi lido (uma ou várias abas) e o que falhou (feat 0029).
+  ImportSession _session = ImportSession(const []);
+
+  /// Onde a leitura está (só enquanto lê) e se a pessoa pediu para parar.
+  ImportProgress? _progress;
+  bool _cancelRead = false;
 
   /// Chave de mapeamento (banco|tipo) -> conta escolhida.
   final Map<String, int> _mapped = {};
@@ -64,15 +66,14 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   /// parte da aba. Sempre disjunto de [_mapped] (escolher um tira do outro).
   final Set<String> _skipped = {};
 
-  /// Quantas linhas ficaram de fora por esses bancos pulados (para a prévia).
-  int _leftOut = 0;
-
   /// Uma entrada por (banco, tipo) distinto encontrado na aba, na ordem em
   /// que apareceram.
   List<(String banco, SourceTipo tipo)> _pairs = [];
+  ParsedSheetData? get _parsed => _session.sheets.isEmpty ? null : _session.parsed;
 
-  List<ImportPlanRow> _plan = [];
-  int _savedCount = 0;
+  /// O plano montado: linhas, erros do mapeamento, o que ficou de fora por escolha e os recorrentes a criar.
+  ImportPlan _importPlan = const ImportPlan(rows: [], errors: []);
+  ImportSaved _saved = const ImportSaved(entries: 0, recurrences: 0);
 
   @override
   Widget build(BuildContext context) {
@@ -104,10 +105,12 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
             sheetNames: _workbook!.sheetNames,
             banner: banner,
             busy: _busy,
-            onPick: _pickSheet,
+            progress: _progress,
+            onRead: (names) => _readSheets(names, fresh: true),
+            onCancel: () => setState(() => _cancelRead = true),
           ),
           _Step.mapBanks => ImportMapBanksStep(
-            banner: banner,
+            banner: Column(children: [banner, _failedBanner()]),
             fallbackBanner: ImportFallbackBanner(note: _fallbackNote),
             pairs: _pairs,
             mapped: _mapped,
@@ -127,17 +130,22 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
             problems: _parsed?.rowErrors ?? const [],
           ),
           _Step.preview => ImportPreviewStep(
-            banner: banner,
+            banner: Column(children: [banner, _failedBanner()]),
             parsed: _parsed!,
-            plan: _plan,
-            planErrors: _planErrors,
-            sheetName: _sheetName,
-            leftOut: _leftOut,
+            plan: _importPlan.rows,
+            templates: _importPlan.templates,
+            planErrors: _importPlan.errors,
+            sheetNames: _session.names,
+            leftOut: _importPlan.leftOutByChoice,
             busy: _busy,
             onChanged: () => setState(() {}),
             onConfirm: _confirm,
           ),
-          _Step.done => ImportDoneStep(savedCount: _savedCount),
+          _Step.done => ImportDoneStep(
+            savedCount: _saved.entries,
+            recurrencesCreated: _saved.recurrences,
+            sheetCount: _session.sheets.length,
+          ),
         },
       ),
     );
@@ -182,6 +190,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       final workbook = XlsxWorkbook.open(bytes);
       setState(() {
         _workbook = workbook;
+        _session = ImportSession(workbook.sheetNames);
         _busy = false;
         _step = _Step.pickSheet;
       });
@@ -190,29 +199,62 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     }
   }
 
-  // --- Passo 2: escolher aba -----------------------------------------------
+  // --- Passo 2: escolher as abas -------------------------------------------
 
-  Future<void> _pickSheet(String name) async {
+  Widget _failedBanner() =>
+      ImportFailedSheetsBanner(failed: _session.failed, busy: _busy, onRetry: () => _readSheets(_session.failedNames, fresh: false));
+
+  /// Lê [names] em sequência (uma chamada de IA por aba). [fresh] começa do zero (nova escolha); sem ele
+  /// acrescenta ao que já foi lido ("tentar de novo só essas"). Uma aba que falha não derruba as outras.
+  Future<void> _readSheets(List<String> names, {required bool fresh}) async {
     // Defesa em profundidade: a autorização já foi pedida ao escolher o arquivo;
     // aqui só confere (não pergunta de novo se estiver valendo).
     if (!await ensureAiConsent(context, ref)) return;
     if (!mounted) return;
     setState(() {
       _busy = true;
+      _cancelRead = false;
+      _progress = null;
       _error = null;
       _errorDetail = null;
       _missingKey = false;
+      if (fresh) {
+        _session.clear();
+        _skipped.clear(); // "não importar" vale só para as abas em que foi escolhido
+      }
     });
     try {
-      final load = await loadSheet(ref, _workbook!, name, _mapped);
+      final load = await loadSheets(
+        ref,
+        _workbook!,
+        names,
+        _mapped,
+        onProgress: (index, total, name) {
+          if (mounted) setState(() => _progress = (index: index, total: total, name: name));
+        },
+        isCancelled: () => _cancelRead,
+      );
       if (!mounted) return;
+      _session.absorb(load, names);
+      if (_session.sheets.isEmpty) {
+        // Nada foi lido: fica na escolha, dizendo por quê.
+        final failed = _session.failed;
+        setState(() {
+          _busy = false;
+          _progress = null;
+          if (!load.cancelled) {
+            _error = failed.length > 1
+                ? 'Não consegui ler nenhuma das abas. ${failed.first.message.replaceFirst('Não consegui ler essa aba. ', '')}'
+                : failed.first.message;
+          }
+        });
+        return;
+      }
       setState(() {
-        _skipped.clear(); // "não importar" vale só para a aba em que foi escolhido
-        _sheetName = name;
-        _parsed = load.parsed;
-        _pairs = load.pairs;
-        _fallbackNote = load.fallbackNote;
+        _pairs = _session.pairs;
+        _fallbackNote = load.fallbackNote ?? _fallbackNote;
         _busy = false;
+        _progress = null;
         _step = _Step.mapBanks;
       });
     } catch (e) {
@@ -224,12 +266,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
 
   Future<void> _buildPlan() async {
     setState(() => _busy = true);
-    final plan = await buildPlanFor(ref, parsed: _parsed!, mapped: _mapped, skipped: _skipped, pairs: _pairs);
+    final plan = await buildPlansFor(ref, sheets: _session.sheets, mapped: _mapped, skipped: _skipped, pairs: _pairs);
     if (!mounted) return;
     setState(() {
-      _plan = plan.rows;
-      _planErrors = plan.errors;
-      _leftOut = plan.leftOutByChoice;
+      _importPlan = plan;
       _busy = false;
       _step = _Step.preview;
     });
@@ -245,10 +285,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       _missingKey = false;
     });
     try {
-      final saved = await saveImport(ref, _plan);
+      final saved = await saveImport(ref, _importPlan.rows, templates: _importPlan.templates);
       if (!mounted) return;
       setState(() {
-        _savedCount = saved;
+        _saved = saved;
         _busy = false;
         _step = _Step.done;
       });

@@ -35,7 +35,21 @@ class _KnownLocator implements LlmTableLocator {
   Future<TableLocations> locate(SheetGrid grid, {required String sheetName}) async => const TableLocations(
     despesasGerais: TableLocation(headerRow: 18, startCol: 1),
     entradaDeValor: TableLocation(headerRow: 18, startCol: 15),
+    gastosRecorrentes: TableLocation(headerRow: 18, startCol: 8),
   );
+}
+
+/// Como o [_KnownLocator], mas falha nas abas de [failing] (limite do provedor, rede...).
+class _FlakyLocator extends _KnownLocator {
+  _FlakyLocator(this.failing);
+
+  final Set<String> failing;
+
+  @override
+  Future<TableLocations> locate(SheetGrid grid, {required String sheetName}) {
+    if (failing.contains(sheetName)) throw const LlmLocatorException('O provedor está sobrecarregado.');
+    return super.locate(grid, sheetName: sheetName);
+  }
 }
 
 /// O caminho de escolher a aba (feat 0023, correção): a importação é aberta pelo
@@ -63,7 +77,7 @@ void main() {
   });
   tearDown(() => db.close().timeout(const Duration(seconds: 5), onTimeout: () {}));
 
-  Future<void> openImportFromMenu(WidgetTester tester) async {
+  Future<void> openImportFromMenu(WidgetTester tester, {LlmTableLocator? locator}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -75,7 +89,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           aiSlotsStoreProvider.overrideWithValue(ai),
-          llmTableLocatorProvider.overrideWithValue(_KnownLocator()),
+          llmTableLocatorProvider.overrideWithValue(locator ?? _KnownLocator()),
           importFilePickerProvider.overrideWithValue(() async => bytes),
           tourEnabledProvider.overrideWithValue(false),
         ],
@@ -96,6 +110,8 @@ void main() {
     expect(find.text('Mes1'), findsOneWidget, reason: 'as abas da planilha');
 
     await tester.tap(find.text('Mes1'));
+    await tester.pump();
+    await tester.tap(find.text('Ler 1 aba'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Não consegui'), findsNothing, reason: 'nada de erro');
@@ -108,6 +124,8 @@ void main() {
     await tester.tap(find.text('Escolher arquivo'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mes1'));
+    await tester.pump();
+    await tester.tap(find.text('Ler 1 aba'));
     await tester.pumpAndSettle();
 
     // Deixa de fora todos os pares e mapeia só o primeiro para a conta Azul.
@@ -149,5 +167,142 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MonthScreen), findsOneWidget, reason: 'o botão leva à home');
     expect(find.byType(ImportScreen), findsNothing);
+  });
+
+  /// Escolhe o arquivo e marca todas as abas; devolve sem ter lido.
+  Future<void> pickAllSheets(WidgetTester tester) async {
+    await tester.tap(find.text('Escolher arquivo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selecionar todas'));
+    await tester.pump();
+  }
+
+  testWidgets('várias abas: seleciona todas, lê as duas, mapeia uma vez e importa de 2 abas', (tester) async {
+    await openImportFromMenu(tester);
+    await pickAllSheets(tester);
+    expect(find.text('Ler 2 abas'), findsOneWidget);
+
+    await tester.tap(find.text('Ler 2 abas'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Para qual conta ou cartão vai cada um?'), findsOneWidget, reason: 'um mapeamento só');
+    expect(find.textContaining('Não consegui'), findsNothing);
+
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('de 2 abas'), findsWidgets, reason: 'a prévia soma as duas abas');
+
+    final importButton = find.ancestor(
+      of: find.textContaining(RegExp(r'^Importar \d+ lançamento')),
+      matching: find.byType(FilledButton),
+    );
+    await tester.tap(importButton);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('lançamentos importados de 2 abas.'), findsOneWidget);
+    expect((await db.select(db.entries).get()).length, greaterThan(0));
+  });
+
+  testWidgets('uma aba que falha não derruba as outras, e dá para tentar de novo só ela', (tester) async {
+    final locator = _FlakyLocator({'Mes2'});
+    await openImportFromMenu(tester, locator: locator);
+    await pickAllSheets(tester);
+    await tester.tap(find.text('Ler 2 abas'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Para qual conta ou cartão vai cada um?'), findsOneWidget, reason: 'a Mes1 seguiu');
+    expect(find.text('Não consegui ler: Mes2.'), findsOneWidget);
+
+    locator.failing.clear();
+    await tester.tap(find.text('Tentar de novo só essa'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Não consegui ler'), findsNothing, reason: 'a Mes2 foi lida');
+
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('de 2 abas'), findsWidgets);
+  });
+
+  testWidgets('se todas as abas falham, fica na escolha e diz por quê', (tester) async {
+    await openImportFromMenu(tester, locator: _FlakyLocator({'Mes1', 'Mes2'}));
+    await pickAllSheets(tester);
+    await tester.tap(find.text('Ler 2 abas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Quais abas (meses) importar?'), findsOneWidget, reason: 'não avançou');
+    expect(find.textContaining('Não consegui ler nenhuma das abas'), findsOneWidget);
+  });
+
+  testWidgets('o botão conta as abas escolhidas e limpa a seleção', (tester) async {
+    await openImportFromMenu(tester);
+    await tester.tap(find.text('Escolher arquivo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Escolha uma aba'), findsOneWidget);
+    await tester.tap(find.text('Mes1'));
+    await tester.pump();
+    expect(find.text('Ler 1 aba'), findsOneWidget);
+    await tester.tap(find.text('Selecionar todas'));
+    await tester.pump();
+    expect(find.text('Ler 2 abas'), findsOneWidget);
+    await tester.tap(find.text('Limpar a seleção'));
+    await tester.pump();
+    expect(find.text('Escolha uma aba'), findsOneWidget);
+  });
+
+  testWidgets('recorrentes da planilha: grupo próprio na prévia, modelos da aba mais recente e o fim diz quantos', (
+    tester,
+  ) async {
+    await openImportFromMenu(tester);
+    await pickAllSheets(tester);
+    await tester.tap(find.text('Ler 2 abas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Gastos recorrentes'), findsOneWidget, reason: 'grupo próprio, fora de Despesas');
+    expect(find.text('Recorrentes a criar'), findsOneWidget);
+    expect(find.textContaining('(da aba mais recente)'), findsOneWidget);
+
+    final importButton = find.ancestor(
+      of: find.textContaining(RegExp(r'^Importar \d+ lançamento')),
+      matching: find.byType(FilledButton),
+    );
+    await tester.tap(importButton);
+    await tester.pumpAndSettle();
+
+    // A Mes2 é a mais recente: Internet e Streaming (a Academia, de valor zero, não entra).
+    final models = await db.select(db.recurrences).get();
+    expect(models.map((m) => m.description).toSet(), {'Internet', 'Streaming'});
+    expect(models.every((m) => m.generatedThrough != null), isTrue, reason: 'já lançados no mês da aba');
+    expect(find.text('2 recorrentes criados.'), findsOneWidget);
+    // O histórico dos recorrentes também entrou como lançamentos (Internet nas duas abas).
+    final internet = (await db.select(db.entries).get()).where((e) => e.description == 'Internet');
+    expect(internet, hasLength(2));
+  });
+
+  testWidgets('desligar "Recorrentes a criar" na prévia importa o histórico mas não cria modelos', (tester) async {
+    await openImportFromMenu(tester);
+    await pickAllSheets(tester);
+    await tester.tap(find.text('Ler 2 abas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(of: find.text('Recorrentes a criar'), matching: find.byType(Card)),
+        matching: find.byType(Switch),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final importButton = find.ancestor(
+      of: find.textContaining(RegExp(r'^Importar \d+ lançamento')),
+      matching: find.byType(FilledButton),
+    );
+    await tester.tap(importButton);
+    await tester.pumpAndSettle();
+
+    expect(await db.select(db.recurrences).get(), isEmpty);
+    expect(find.textContaining('recorrente'), findsNothing, reason: 'o fim não fala de recorrentes criados');
   });
 }

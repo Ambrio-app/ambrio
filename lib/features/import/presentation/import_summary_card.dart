@@ -71,3 +71,56 @@ class ImportGroupSummary extends StatelessWidget {
     );
   }
 }
+
+/// O resumo dos recorrentes a criar (feat 0032): quantos, com **um** interruptor. A lista fica em
+/// "Ver mais detalhes".
+class ImportTemplatesSummary extends StatelessWidget {
+  const ImportTemplatesSummary({super.key, required this.templates, required this.onToggleAll});
+
+  final List<RecurrenceTemplate> templates;
+  final ValueChanged<bool> onToggleAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final on = templates.where((t) => t.include).length;
+    final existing = templates.where((t) => t.alreadyExists).length;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: theme.colorScheme.primaryContainer,
+              child: Icon(Icons.event_repeat_outlined, size: 20, color: theme.colorScheme.onPrimaryContainer),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Recorrentes a criar', style: theme.textTheme.titleSmall),
+                  Text(
+                    '$on de ${templates.length} ${templates.length == 1 ? 'marcado' : 'marcados'} (da aba mais recente)',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  if (existing > 0)
+                    Text(
+                      existing == 1 ? '1 já cadastrado' : '$existing já cadastrados',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+            Semantics(
+              label: 'Criar todos os recorrentes',
+              child: Switch(value: on == templates.length, onChanged: onToggleAll),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

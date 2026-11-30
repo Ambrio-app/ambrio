@@ -48,7 +48,7 @@ class ImportPickFileStep extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Escolha o arquivo .xlsx para importar uma aba (mês) por vez.',
+                'Escolha o arquivo .xlsx e depois as abas (meses) que quer importar.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),

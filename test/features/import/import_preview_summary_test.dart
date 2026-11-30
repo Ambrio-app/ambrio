@@ -64,7 +64,7 @@ void main() {
               parsed: const ParsedSheetData(despesas: [], entradas: [], rowErrors: []),
               plan: plan,
               planErrors: planErrors,
-              sheetName: 'Outubro',
+              sheetNames: const ['Outubro'],
               leftOut: 0,
               busy: false,
               onChanged: () => setState(() => changes++),

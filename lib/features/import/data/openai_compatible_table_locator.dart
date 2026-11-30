@@ -88,12 +88,20 @@ class OpenAiCompatibleTableLocator implements PingableLocator {
       'entradaStartCol': _intField(
         'Coluna do "Nome" de "Entrada de Valor", 0-based (A=0). -1 se não existir.',
       ),
+      'recorrentesHeaderRow': _intField(
+        'Linha do cabeçalho de "Gastos Recorrentes", 1-based. -1 se não existir.',
+      ),
+      'recorrentesStartCol': _intField(
+        'Coluna do "Nome" de "Gastos Recorrentes", 0-based (A=0). -1 se não existir.',
+      ),
     },
     'required': [
       'despesasHeaderRow',
       'despesasStartCol',
       'entradaHeaderRow',
       'entradaStartCol',
+      'recorrentesHeaderRow',
+      'recorrentesStartCol',
     ],
     'additionalProperties': false,
   };
@@ -118,15 +126,16 @@ class OpenAiCompatibleTableLocator implements PingableLocator {
     // então a convenção de "não encontrei" é -1.
     final prompt =
         '${buildLocatePrompt(grid, sheetName)}\n'
-        'Use -1 nos quatro campos que não se aplicarem, em vez de null.';
+        'Use -1 nos campos que não se aplicarem, em vez de null.';
 
     var response = await _post(prompt, _strictFormat);
     if (response.statusCode == 400 && jsonObjectFallback) {
       response = await _post(
         '$prompt\n'
         'Responda SOMENTE com um objeto JSON, sem texto em volta, com '
-        'exatamente estes quatro campos inteiros: despesasHeaderRow, '
-        'despesasStartCol, entradaHeaderRow, entradaStartCol.',
+        'exatamente estes seis campos inteiros: despesasHeaderRow, '
+        'despesasStartCol, entradaHeaderRow, entradaStartCol, '
+        'recorrentesHeaderRow, recorrentesStartCol.',
         {'type': 'json_object'},
       );
     }
@@ -217,6 +226,10 @@ class OpenAiCompatibleTableLocator implements PingableLocator {
     return TableLocations(
       despesasGerais: _location(result['despesasHeaderRow'], result['despesasStartCol']),
       entradaDeValor: _location(result['entradaHeaderRow'], result['entradaStartCol']),
+      // Opcional: um modelo que omita estes campos vale como "não achei".
+      gastosRecorrentes: result['recorrentesHeaderRow'] == null
+          ? null
+          : _location(result['recorrentesHeaderRow'], result['recorrentesStartCol']),
     );
   }
 

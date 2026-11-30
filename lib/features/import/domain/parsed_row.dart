@@ -53,7 +53,12 @@ class ParsedRow {
     this.originalDate,
     this.cardUnknown = false,
     this.lastInstallment,
+    this.recurringDay,
   });
+
+  /// Linha de "Gastos Recorrentes" (feat 0032): o dia do mês da coluna Dia. Nulo nas demais.
+  /// [data] é esse dia dentro das datas da aba.
+  final int? recurringDay;
 
   /// Formato antigo de parcela (até abril/2026): a Observação era uma DATA, a da
   /// última parcela, guardada como número. Nulo quando a Observação não é data.
@@ -120,6 +125,7 @@ class ParsedRow {
     originalDate: originalDate ?? this.originalDate,
     cardUnknown: cardUnknown,
     lastInstallment: lastInstallment,
+    recurringDay: recurringDay,
   );
 
   /// Parcela: "4/10" na Observação, ou (formato antigo) a data da última parcela
@@ -138,7 +144,21 @@ class ParsedSheetData {
     this.billPayments = const [],
     this.mirrorsConsumed = 0,
     required this.rowErrors,
+    this.recorrentes = const [],
+    this.recurringIgnored = 0,
+    this.windowEnd,
   });
+
+  /// Linhas de "Gastos Recorrentes" (feat 0032), cada uma com a data dentro das datas da aba. Viram
+  /// despesas do mês e, da aba mais recente, os modelos de recorrente.
+  final List<ParsedRow> recorrentes;
+
+  /// Quantos recorrentes foram ignorados por estarem sem valor ou com valor zero (a planilha deixa
+  /// "item zerado em vez de removido").
+  final int recurringIgnored;
+
+  /// A última data "normal" da aba: serve para saber qual aba é a mais recente.
+  final DateTime? windowEnd;
 
   final List<ParsedRow> despesas;
   final List<ParsedRow> entradas;
@@ -160,7 +180,7 @@ class ParsedSheetData {
   /// adivinhadas.
   final List<String> rowErrors;
 
-  List<ParsedRow> get all => [...despesas, ...entradas, ...transfers, ...billPayments];
+  List<ParsedRow> get all => [...despesas, ...entradas, ...transfers, ...billPayments, ...recorrentes];
 
   /// Cada (nome, tipo) distinto que precisa ser mapeado para uma conta ou
   /// cartão do app, na ordem em que aparecem. Inclui o **destino** das

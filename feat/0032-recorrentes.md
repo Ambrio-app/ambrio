@@ -26,8 +26,21 @@ Aluguel, assinaturas e salário se repetem todo mês. O recorrente é um **model
 
 - Só mensal (semanal e anual ficam para depois).
 - Depois de **restaurar um backup**, os recorrentes que venceram desde a data dele só são lançados na próxima abertura do app.
-- A tabela "Gastos Recorrentes" da planilha ainda **não** é importada (feat seguinte, junto com importar todas as abas).
+- A tabela "Gastos Recorrentes" da planilha é importada na parte 2 (abaixo).
 
 ## Como verificar
 
 `flutter test test/features/entries/recurrence_test.dart test/features/entries/recurrences_repository_test.dart test/features/entries/recurrences_ui_test.dart test/drift/app_database/migration_v10_v11_test.dart`
+
+## Parte 2: importar "Gastos Recorrentes" da planilha (versão 1.3.0)
+
+Decisão do autor (2026-11-30): **histórico e modelos**.
+
+- **IA:** o localizador ganhou a terceira tabela (`TableLocations.gastosRecorrentes`, opcional) nos três provedores. O prompt manda a de cabeçalho igual ao de Despesas Gerais que estiver **mais à direita** para os recorrentes; só rótulos de texto, nunca valores (o texto da autorização não mudou). Planilha sem a tabela importa como antes.
+- **Leitura:** o **Dia** é o dia do mês (número de 1 a 31, texto numérico ou o dia de uma data). Cada recorrente ganha a data **dentro das datas da aba** (o mês da planilha começa no dia do salário: o dia 5 pode ser do mês seguinte ao dia 28 na mesma aba); mês curto vale o último dia. Valor zero ou vazio é ignorado e contado ("item zerado em vez de removido"); dia inválido ou sem banco vira erro, nunca um chute.
+- **Histórico:** as linhas viram despesas do mês, num grupo próprio na prévia ("Gastos recorrentes"), para os saldos baterem com a planilha. Importar de novo não repete (a duplicata é a de sempre).
+- **Modelos:** da aba **mais recente** (a de datas mais adiante) nascem os recorrentes ativos, já marcados como lançados naquele mês (`generatedThrough`): o app continua do mês seguinte. "Recorrentes a criar" liga e desliga na prévia; o que já existe (mesma descrição, conta e dia) vem desmarcado.
+- **Fim:** "N lançamentos importados de M abas." e "K recorrentes criados."
+- O corpus fictício (`docs/exemplo`) passou a ter o Dia numérico e itens zerados; `tool/avaliar_ia.dart` compara também a terceira tabela.
+
+Como verificar: `flutter test test/features/import/recurring_import_test.dart test/features/import/import_flow_test.dart test/features/import/corpus_test.dart`.

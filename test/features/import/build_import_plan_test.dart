@@ -140,7 +140,7 @@ void _planilhaReal() {
       expect(notes, contains(startsWith('1 parcela estava')));
       expect(notes, contains(startsWith('1 linha estava sem data')));
       expect(notes, contains(startsWith('2 transferências apareciam duas vezes')));
-      expect(notes, contains(contains('gastos recorrentes')));
+      expect(notes.where((n) => n.contains('recorrente')), isEmpty, reason: 'só aparece o que aconteceu');
       expect(notes.where((n) => n.contains('sem o cartão na planilha')), isEmpty, reason: 'só aparece o que aconteceu');
     });
 

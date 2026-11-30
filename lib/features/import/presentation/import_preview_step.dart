@@ -17,8 +17,9 @@ class ImportPreviewStep extends StatelessWidget {
     required this.banner,
     required this.parsed,
     required this.plan,
+    this.templates = const [],
     required this.planErrors,
-    required this.sheetName,
+    required this.sheetNames,
     required this.leftOut,
     required this.busy,
     required this.onChanged,
@@ -28,8 +29,11 @@ class ImportPreviewStep extends StatelessWidget {
   final Widget banner;
   final ParsedSheetData parsed;
   final List<ImportPlanRow> plan;
+
+  /// Os recorrentes a criar (feat 0032).
+  final List<RecurrenceTemplate> templates;
   final List<String> planErrors;
-  final String? sheetName;
+  final List<String> sheetNames;
   final int leftOut;
   final bool busy;
 
@@ -46,19 +50,23 @@ class ImportPreviewStep extends StatelessWidget {
 
   void _openDetails(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => ImportDetailsScreen(plan: plan, onChanged: onChanged)),
+      MaterialPageRoute<void>(
+        builder: (_) => ImportDetailsScreen(plan: plan, templates: templates, onChanged: onChanged),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Os gastos recorrentes da planilha são despesas, mas ficam num grupo à parte (feat 0032).
     List<ImportPlanRow> ofType(EntryType type) => [
       for (final p in plan)
-        if (p.type == type) p,
+        if (p.type == type && p.recurringDay == null) p,
     ];
     final groups = [
       (Icons.shopping_bag_outlined, 'Despesas', ofType(EntryType.expense)),
+      (Icons.event_repeat_outlined, 'Gastos recorrentes', [for (final p in plan) if (p.recurringDay != null) p]),
       (Icons.savings_outlined, 'Entradas', ofType(EntryType.income)),
       (Icons.swap_horiz, 'Transferências', ofType(EntryType.transfer)),
       (Icons.credit_card_outlined, 'Pagamentos de fatura', ofType(EntryType.billPayment)),
@@ -84,7 +92,8 @@ class ImportPreviewStep extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                 child: Text(
-                  '$toImport de ${Formatters.count(plan.length, 'lançamento', 'lançamentos')} ${toImport == 1 ? 'será importado' : 'serão importados'} de "$sheetName".',
+                  '$toImport de ${Formatters.count(plan.length, 'lançamento', 'lançamentos')} ${toImport == 1 ? 'será importado' : 'serão importados'} '
+                  '${sheetNames.length == 1 ? 'de "${sheetNames.first}"' : 'de ${sheetNames.length} abas'}.',
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -96,6 +105,16 @@ class ImportPreviewStep extends StatelessWidget {
                     rows: rows,
                     onToggleAll: (value) => _setAll(rows, value),
                   ),
+              if (templates.isNotEmpty)
+                ImportTemplatesSummary(
+                  templates: templates,
+                  onToggleAll: (value) {
+                    for (final t in templates) {
+                      t.include = value;
+                    }
+                    onChanged();
+                  },
+                ),
               if (toReview > 0)
                 Card(
                   color: theme.colorScheme.secondaryContainer,

@@ -9,18 +9,22 @@ class TableLocation {
   final int startCol;
 }
 
-/// Resultado de localizar as duas tabelas desta entrega numa aba. Qualquer
-/// uma pode não ter sido encontrada (`null`).
+/// Resultado de localizar as tabelas de uma aba. Qualquer uma pode não ter sido
+/// encontrada (`null`); as duas primeiras são obrigatórias para importar.
 class TableLocations {
   const TableLocations({
     this.despesasGerais,
     this.entradaDeValor,
+    this.gastosRecorrentes,
     this.servedBy,
     this.fallbackNote,
   });
 
   final TableLocation? despesasGerais;
   final TableLocation? entradaDeValor;
+
+  /// A tabela "Gastos Recorrentes" (feat 0032). Opcional: planilha sem ela segue valendo.
+  final TableLocation? gastosRecorrentes;
 
   /// Quem respondeu, quando há mais de um provedor em jogo.
   final String? servedBy;
@@ -33,12 +37,13 @@ class TableLocations {
       TableLocations(
         despesasGerais: despesasGerais,
         entradaDeValor: entradaDeValor,
+        gastosRecorrentes: gastosRecorrentes,
         servedBy: provider,
         fallbackNote: fallbackNote,
       );
 }
 
-/// Localiza as tabelas "Despesas Gerais" e "Entrada de Valor" numa aba,
+/// Localiza as tabelas "Despesas Gerais", "Entrada de Valor" e "Gastos Recorrentes" numa aba,
 /// usando um LLM para entender a estrutura em vez de heurística de posição.
 ///
 /// **Só recebe rótulos de texto da aba** (via [describeTextCells]) — nunca
@@ -144,29 +149,30 @@ Esta é a aba "$sheetName" de uma planilha de finanças pessoais. Abaixo estão
 apenas as células de texto dela, no formato COLUNA+LINHA="conteúdo" (coluna em
 letra como no Excel, linha 1-based).
 
-Preciso localizar duas tabelas:
+Preciso localizar até três tabelas:
 
 1. "Despesas Gerais" — cabeçalho com as colunas, nesta ordem:
    Nome, Valor, Tipo, Banco, Observação, Dia.
 2. "Entrada de Valor" — cabeçalho com as colunas, nesta ordem:
    Nome, Valor, Banco, Observação, Dia (sem a coluna "Tipo").
+3. "Gastos Recorrentes" — cabeçalho **igual** ao de Despesas Gerais:
+   Nome, Valor, Tipo, Banco, Observação, Dia.
 
 Cuidados:
-- A aba também costuma ter uma tabela "Gastos Recorrentes" com **o mesmo
-  cabeçalho** de Despesas Gerais. Quando houver duas tabelas com esse mesmo
-  cabeçalho, a que estiver **mais à esquerda** é Despesas Gerais; a outra é
-  Gastos Recorrentes e deve ser ignorada.
+- Quando houver duas tabelas com o cabeçalho de Despesas Gerais, a que estiver
+  **mais à esquerda** é Despesas Gerais e a outra é Gastos Recorrentes. Se só
+  houver uma, ela é Despesas Gerais e Gastos Recorrentes não existe nesta aba.
 - A aba também tem uma tabela de faturas de cartão, cujo cabeçalho começa com
   "Nome" mas segue com Anterior, Atual, Vencimento, Até, Opção, Valor Pago,
-  Restante. Ela não é nenhuma das duas que eu quero — ignore.
+  Restante. Ela não é nenhuma das que eu quero — ignore.
 - Pode haver blocos soltos (Ganhos, Bancos, Total Mês, Projeção) que também
   não são tabelas de lançamento.
 
-Para cada uma das duas tabelas, responda a linha do cabeçalho (1-based, como
-aparece acima) e a coluna onde ela começa (a coluna do "Nome"), em índice
-0-based: A=0, B=1, C=2, e assim por diante.
+Para cada tabela, responda a linha do cabeçalho (1-based, como aparece acima) e
+a coluna onde ela começa (a coluna do "Nome"), em índice 0-based: A=0, B=1,
+C=2, e assim por diante.
 
-Se alguma das duas não existir nesta aba, devolva null para ela.
+Se alguma não existir nesta aba, devolva null para ela.
 
 Células de texto da aba:
 ${describeTextCells(grid)}
@@ -243,6 +249,15 @@ Future<({SpreadsheetTables tables, String? note})> extractTablesWithAi(
       entrada.startCol,
       entradaDeValorHeader.length,
     ),
+    // Opcional: sem a tabela (ou sem achá-la), a aba importa do mesmo jeito.
+    gastosRecorrentes: locations.gastosRecorrentes == null
+        ? const []
+        : readTableRows(
+            grid,
+            locations.gastosRecorrentes!.headerRow,
+            locations.gastosRecorrentes!.startCol,
+            despesasGeraisHeader.length,
+          ),
   );
   return (tables: tables, note: locations.fallbackNote);
 }

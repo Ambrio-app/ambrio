@@ -67,7 +67,10 @@ class RecurrencesRepository {
   /// Cria (ou edita, com [RecurrenceDraft.id]) um modelo. Devolve o id.
   ///
   /// Editar não refaz o passado: só valem as datas depois do último lançamento criado.
-  Future<int> save(RecurrenceDraft draft) async {
+  ///
+  /// [generatedThrough] (só ao criar) diz que as datas até ela já foram lançadas, como quando o
+  /// recorrente vem da importação da planilha: o app continua do mês seguinte.
+  Future<int> save(RecurrenceDraft draft, {DateTime? generatedThrough}) async {
     if (draft.type != EntryType.expense && draft.type != EntryType.income) {
       throw ArgumentError('Recorrente é despesa ou entrada.');
     }
@@ -95,9 +98,26 @@ class RecurrencesRepository {
       note: Value(note == null || note.isEmpty ? null : note),
     );
     final id = draft.id;
-    if (id == null) return _db.into(_db.recurrences).insert(companion);
+    if (id == null) {
+      return _db.into(_db.recurrences).insert(
+        companion.copyWith(
+          generatedThrough: Value(
+            generatedThrough == null ? null : DateTime(generatedThrough.year, generatedThrough.month, generatedThrough.day),
+          ),
+        ),
+      );
+    }
     await (_db.update(_db.recurrences)..where((r) => r.id.equals(id))).write(companion);
     return id;
+  }
+
+  /// Já existe um recorrente igual? (mesma descrição, sem diferenciar maiúsculas, mesma conta e mesmo dia.)
+  Future<bool> exists({required int accountId, required String description, required int dayOfMonth}) async {
+    final rows = await (_db.select(_db.recurrences)
+          ..where((r) => r.accountId.equals(accountId) & r.dayOfMonth.equals(dayOfMonth)))
+        .get();
+    final wanted = description.trim().toLowerCase();
+    return rows.any((r) => r.description.trim().toLowerCase() == wanted);
   }
 
   /// Pausa ou volta a lançar. Ao voltar, o que venceu durante a pausa **não** é lançado

@@ -15,15 +15,22 @@ class RawTableRow {
   XlsxValue operator [](int index) => index < values.length ? values[index] : const XlsxBlank();
 }
 
-/// As duas tabelas desta entrega, já localizadas e com as linhas extraídas.
+/// As tabelas de uma aba, já localizadas e com as linhas extraídas.
 class SpreadsheetTables {
-  const SpreadsheetTables({required this.despesasGerais, required this.entradaDeValor});
+  const SpreadsheetTables({
+    required this.despesasGerais,
+    required this.entradaDeValor,
+    this.gastosRecorrentes = const [],
+  });
 
   /// Colunas: Nome, Valor, Tipo, Banco, Observação, Dia.
   final List<RawTableRow> despesasGerais;
 
   /// Colunas: Nome, Valor, Banco, Observação, Dia.
   final List<RawTableRow> entradaDeValor;
+
+  /// Mesmas colunas de Despesas Gerais; no **Dia** vale o dia do mês (feat 0032). Vazia se a aba não tem.
+  final List<RawTableRow> gastosRecorrentes;
 }
 
 /// Nomes das colunas de cada tabela, na ordem — usado só para saber **quantas**

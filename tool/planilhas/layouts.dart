@@ -3,7 +3,7 @@ import 'xlsx_writer.dart';
 
 /// Uma linha de Despesas Gerais (Nome, Valor, Tipo, Banco, Observação, Dia).
 class Despesa {
-  const Despesa(this.nome, this.valor, this.tipo, this.banco, {this.obs, this.dia});
+  const Despesa(this.nome, this.valor, this.tipo, this.banco, {this.obs, this.dia, this.diaNum});
 
   final String nome;
   final double valor;
@@ -14,6 +14,9 @@ class Despesa {
   /// formato antigo de parcela da planilha real).
   final Object? obs;
   final DateTime? dia;
+
+  /// Em Gastos Recorrentes (feat 0032) o Dia é o **dia do mês** (número de 1 a 31), como na planilha real.
+  final int? diaNum;
 }
 
 /// Uma linha de Entrada de Valor (Nome, Valor, Banco, Observação, Dia).
@@ -80,7 +83,7 @@ void _despesas(List<WCell> cells, int headerRow, int col, List<Despesa> rows, {L
       'Tipo': d.tipo,
       'Banco': d.banco,
       'Observação': d.obs,
-      'Dia': d.dia,
+      'Dia': d.diaNum ?? d.dia,
     };
     for (var c = 0; c < header.length; c++) {
       final v = values[header[c]];
@@ -114,6 +117,9 @@ Map<String, Object?> _expected({
   required int entradaCol,
   required List<Despesa> despesas,
   required List<Entrada> entradas,
+  int? recorrentesHeaderRow,
+  int? recorrentesCol,
+  List<Despesa> recorrentes = const [],
 }) {
   bool isNome(String nome, String alvo) => nome.trim().toLowerCase() == alvo;
   final soDespesas = despesas.where((d) => !isNome(d.nome, 'fatura') && !isNome(d.nome, 'transfer'));
@@ -123,10 +129,15 @@ Map<String, Object?> _expected({
   final espelhos = entradas.where((e) => isNome(e.nome, 'transfer'));
   int sum(Iterable<double> v) => v.fold(0, (a, b) => a + _cents(b));
 
+  // Gastos Recorrentes (feat 0032): valor zero é ignorado, e conta à parte.
+  final recorrentesValidos = recorrentes.where((d) => d.valor > 0);
   return {
     'despesasGerais': {'headerRow': despesasHeaderRow, 'startCol': despesasCol},
     'entradaDeValor': {'headerRow': entradaHeaderRow, 'startCol': entradaCol},
+    if (recorrentesHeaderRow != null) 'gastosRecorrentes': {'headerRow': recorrentesHeaderRow, 'startCol': recorrentesCol},
     'contagens': {
+      'recorrentes': recorrentesValidos.length,
+      'recorrentesIgnorados': recorrentes.length - recorrentesValidos.length,
       'despesas': soDespesas.length,
       'entradas': soEntradas.length,
       'transfers': transfers.length,
@@ -135,6 +146,7 @@ Map<String, Object?> _expected({
       'rowErrors': 0,
     },
     'totaisCents': {
+      'recorrentes': sum(recorrentesValidos.map((d) => d.valor)),
       'despesas': sum(soDespesas.map((d) => d.valor)),
       'entradas': sum(soEntradas.map((e) => e.valor)),
       'transfers': sum(transfers.map((d) => d.valor)),
@@ -151,7 +163,13 @@ Map<String, Object?> expectedSheet({
   required int entradaCol,
   required List<Despesa> despesas,
   required List<Entrada> entradas,
+  int? recorrentesHeaderRow,
+  int? recorrentesCol,
+  List<Despesa> recorrentes = const [],
 }) => _expected(
+  recorrentesHeaderRow: recorrentesHeaderRow,
+  recorrentesCol: recorrentesCol,
+  recorrentes: recorrentes,
   despesasHeaderRow: despesasHeaderRow,
   despesasCol: despesasCol,
   entradaHeaderRow: entradaHeaderRow,
@@ -210,9 +228,10 @@ GeneratedCase _armadilhasDoReal() {
     Entrada('transfer', 400, 'Verde', obs: 'Azul', dia: _d(9, 15)),
     Entrada('Reembolso', 60, 'Verde'), // sem data
   ];
+  const recorrentes = [Despesa('Internet', 99.9, 'Debito', 'Azul', diaNum: 15)];
   final c = <WCell>[];
   _despesas(c, 18, 1, despesas);
-  _despesas(c, 18, 8, const [Despesa('Internet', 99.9, 'Debito', 'Azul')]); // Recorrentes
+  _despesas(c, 18, 8, recorrentes);
   _entradas(c, 18, 15, entradas);
   return GeneratedCase(
     slug: 'armadilhas-do-real',
@@ -229,6 +248,9 @@ GeneratedCase _armadilhasDoReal() {
         entradaCol: 15,
         despesas: despesas,
         entradas: entradas,
+        recorrentesHeaderRow: 18,
+        recorrentesCol: 8,
+        recorrentes: recorrentes,
       ),
     },
   );
@@ -263,7 +285,16 @@ GeneratedCase _espelhoDoReal() {
   ];
   final mes2Entradas = [Entrada('Salario', 5000, 'Azul', dia: _d(2, 5))];
 
-  List<WCell> aba(List<Despesa> despesas, List<Entrada> entradas) {
+  // Gastos Recorrentes: o Dia é o dia do mês. A Mes2 reajusta a Internet e traz um item zerado
+  // (a planilha deixa "item zerado em vez de removido").
+  const mes1Recorrentes = [Despesa('Internet', 99.9, 'Debito', 'Azul', diaNum: 15)];
+  const mes2Recorrentes = [
+    Despesa('Internet', 109.9, 'Debito', 'Azul', diaNum: 15),
+    Despesa('Academia', 0, 'Debito', 'Azul', diaNum: 10),
+    Despesa('Streaming', 39.9, 'Crédito', 'Roxo', diaNum: 5),
+  ];
+
+  List<WCell> aba(List<Despesa> despesas, List<Entrada> entradas, List<Despesa> recorrentes) {
     final c = <WCell>[
       const WCell(2, 1, 'Ganhos'),
       const WCell(2, 4, 'Bancos'),
@@ -287,8 +318,8 @@ GeneratedCase _espelhoDoReal() {
       ..add(const WCell(11, 7, 300))
       ..add(const WCell(11, 8, 85.4));
     _despesas(c, 18, 1, despesas);
-    // Gastos Recorrentes: mesmo cabeçalho, mais à direita — deve ser ignorada.
-    _despesas(c, 18, 8, const [Despesa('Internet', 99.9, 'Debito', 'Azul')]);
+    // Gastos Recorrentes: mesmo cabeçalho, mais à direita (feat 0032).
+    _despesas(c, 18, 8, recorrentes);
     _entradas(c, 18, 15, entradas);
     return c;
   }
@@ -299,7 +330,10 @@ GeneratedCase _espelhoDoReal() {
         'Esqueleto da planilha real: tabela de Faturas antes de Despesas Gerais, '
         'Gastos Recorrentes no meio, Entrada de Valor à direita, e pares de '
         'transferência (com destino em branco e espelho sem data).',
-    sheets: {'Mes1': aba(mes1Despesas, mes1Entradas), 'Mes2': aba(mes2Despesas, mes2Entradas)},
+    sheets: {
+      'Mes1': aba(mes1Despesas, mes1Entradas, mes1Recorrentes),
+      'Mes2': aba(mes2Despesas, mes2Entradas, mes2Recorrentes),
+    },
     abas: {
       'Mes1': _expected(
         despesasHeaderRow: 18,
@@ -308,6 +342,9 @@ GeneratedCase _espelhoDoReal() {
         entradaCol: 15,
         despesas: mes1Despesas,
         entradas: mes1Entradas,
+        recorrentesHeaderRow: 18,
+        recorrentesCol: 8,
+        recorrentes: mes1Recorrentes,
       ),
       'Mes2': _expected(
         despesasHeaderRow: 18,
@@ -316,6 +353,9 @@ GeneratedCase _espelhoDoReal() {
         entradaCol: 15,
         despesas: mes2Despesas,
         entradas: mes2Entradas,
+        recorrentesHeaderRow: 18,
+        recorrentesCol: 8,
+        recorrentes: mes2Recorrentes,
       ),
     },
   );
@@ -364,7 +404,8 @@ GeneratedCase _empilhado() {
   final c = <WCell>[];
   _despesas(c, 2, 0, despesas);
   // "Recorrentes" à direita de Despesas (mesmo cabeçalho): a regra é "a mais à esquerda".
-  _despesas(c, 2, 8, const [Despesa('Academia', 90, 'Debito', 'Azul')]);
+  const recorrentes = [Despesa('Academia', 90, 'Debito', 'Azul', diaNum: 20)];
+  _despesas(c, 2, 8, recorrentes);
   // Entrada de Valor **abaixo**, e não ao lado.
   _entradas(c, 12, 0, entradas);
   return GeneratedCase(
@@ -379,6 +420,9 @@ GeneratedCase _empilhado() {
         entradaCol: 0,
         despesas: despesas,
         entradas: entradas,
+        recorrentesHeaderRow: 2,
+        recorrentesCol: 8,
+        recorrentes: recorrentes,
       ),
     },
   );

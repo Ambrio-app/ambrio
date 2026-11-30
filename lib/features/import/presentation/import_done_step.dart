@@ -8,9 +8,15 @@ import '../../entries/presentation/month_screen.dart';
 
 /// Passo 5: concluído.
 class ImportDoneStep extends ConsumerWidget {
-  const ImportDoneStep({super.key, required this.savedCount});
+  const ImportDoneStep({super.key, required this.savedCount, this.recurrencesCreated = 0, this.sheetCount = 1});
 
   final int savedCount;
+
+  /// Quantos recorrentes foram criados a partir da planilha (feat 0032).
+  final int recurrencesCreated;
+
+  /// Quantas abas foram importadas (feat 0029); com uma só o texto é o de sempre.
+  final int sheetCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,7 +38,15 @@ class ImportDoneStep extends ConsumerWidget {
           children: [
             Icon(Icons.check_circle_outline, size: 56, color: theme.colorScheme.primary),
             const SizedBox(height: 16),
-            Text(savedCount == 1 ? '1 lançamento importado.' : '$savedCount lançamentos importados.'),
+            Text(
+              '${savedCount == 1 ? '1 lançamento importado' : '$savedCount lançamentos importados'}'
+              '${sheetCount > 1 ? ' de $sheetCount abas' : ''}.',
+            ),
+            if (recurrencesCreated > 0)
+              Text(
+                recurrencesCreated == 1 ? '1 recorrente criado.' : '$recurrencesCreated recorrentes criados.',
+                textAlign: TextAlign.center,
+              ),
             for (final c in credits) ...[
               const SizedBox(height: 16),
               Text(

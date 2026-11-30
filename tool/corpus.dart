@@ -16,6 +16,7 @@ class SheetExpectation {
   const SheetExpectation({
     required this.despesasGerais,
     required this.entradaDeValor,
+    this.gastosRecorrentes,
     required this.contagens,
     required this.totaisCents,
   });
@@ -30,6 +31,7 @@ class SheetExpectation {
     return SheetExpectation(
       despesasGerais: loc(json['despesasGerais']),
       entradaDeValor: loc(json['entradaDeValor']),
+      gastosRecorrentes: loc(json['gastosRecorrentes']),
       contagens: ints(json['contagens']),
       totaisCents: ints(json['totaisCents']),
     );
@@ -37,6 +39,9 @@ class SheetExpectation {
 
   final TableLocation? despesasGerais;
   final TableLocation? entradaDeValor;
+
+  /// Opcional (feat 0032): nem toda planilha tem Gastos Recorrentes.
+  final TableLocation? gastosRecorrentes;
 
   /// despesas, entradas, transfers, billPayments, mirrorsConsumed, rowErrors.
   final Map<String, int> contagens;
@@ -47,6 +52,7 @@ class SheetExpectation {
   TableLocations get locations => TableLocations(
     despesasGerais: despesasGerais,
     entradaDeValor: entradaDeValor,
+    gastosRecorrentes: gastosRecorrentes,
   );
 }
 

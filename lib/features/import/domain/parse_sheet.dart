@@ -173,6 +173,43 @@ ParsedSheetData parseSheet(SpreadsheetTables tables) {
     );
   }
 
+  var recurringIgnored = 0;
+
+  /// Gastos Recorrentes (feat 0032): mesmas colunas de Despesas Gerais, mas o **Dia** é o dia do mês
+  /// (número de 1 a 31, ou o dia de uma data). Sem valor, ou valor zero, o item é ignorado e contado.
+  ParsedRow? parseRecorrente(RawTableRow row) {
+    final nome = cellText(row[0]);
+    if (nome == null) return null;
+    final valor = cellCents(row[1]);
+    if (valor == null || valor == 0) {
+      recurringIgnored++;
+      return null;
+    }
+    final tipoRaw = cellText(row[2]);
+    final tipo = parseTipo(tipoRaw == null ? '' : normalizeBankName(tipoRaw));
+    final banco = cellText(row[3]);
+    final day = recurringDayOf(row[5]);
+    if (banco == null || tipo == null || day == null) {
+      errors.add(
+        'Linha ${row.sheetRow} (recorrentes, "$nome"): '
+        'faltou banco, o Tipo não é Débito/Crédito ou o Dia não é de 1 a 31; ignorada.',
+      );
+      return null;
+    }
+    return ParsedRow(
+      sheetRow: row.sheetRow,
+      nome: nome,
+      valorCents: valor,
+      data: noDateYet,
+      banco: banco,
+      tipo: tipo,
+      observacao: cellText(row[4]),
+      suspiciousDate: false,
+      recurringDay: day,
+    );
+  }
+
+  final recorrentesRaw = [for (final row in tables.gastosRecorrentes) ?parseRecorrente(row)];
   final despesas = [for (final row in tables.despesasGerais) ?parseDespesa(row)];
   final entradas = [for (final row in tables.entradaDeValor) ?parseEntrada(row)];
   final transfers = resolveTransfers(pendings, mirrors, errors);
@@ -189,6 +226,7 @@ ParsedSheetData parseSheet(SpreadsheetTables tables) {
   // As datas da aba dizem qual é o "mês da aba". Só as linhas que TÊM data
   // entram na conta; as sem data recebem uma depois.
   final dated = [for (final r in all) if (!r.undated) r.data]..sort();
+  // As linhas recorrentes só ganham a data depois que a janela da aba é conhecida.
   if (dated.isEmpty) {
     // Nenhuma data na aba: não há mês para usar nas linhas sem data.
     for (final r in all.where((r) => r.undated)) {
@@ -204,6 +242,7 @@ ParsedSheetData parseSheet(SpreadsheetTables tables) {
       billPayments: const [],
       mirrorsConsumed: mirrorsConsumed,
       rowErrors: errors,
+      recurringIgnored: recurringIgnored + recorrentesRaw.length,
     );
   }
 
@@ -237,6 +276,11 @@ ParsedSheetData parseSheet(SpreadsheetTables tables) {
 
   List<ParsedRow> resolveAll(List<ParsedRow> rows) => [for (final r in rows) resolve(r)];
 
+  // O dia do recorrente dentro das datas da aba: o mês da planilha começa no dia do salário, então a aba
+  // cruza dois meses do calendário e o mesmo dia 5 pode ser o do mês seguinte ao dia 28.
+  ParsedRow placeRecurring(ParsedRow r) =>
+      r.copyWith(data: recurringDateInWindow(r.recurringDay!, first, last));
+
   return ParsedSheetData(
     despesas: resolveAll(despesas),
     entradas: resolveAll(entradas),
@@ -244,5 +288,43 @@ ParsedSheetData parseSheet(SpreadsheetTables tables) {
     billPayments: resolveAll(billPayments),
     mirrorsConsumed: mirrorsConsumed,
     rowErrors: errors,
+    recorrentes: [for (final r in recorrentesRaw) placeRecurring(r)],
+    recurringIgnored: recurringIgnored,
+    windowEnd: last,
   );
+}
+
+/// O dia do mês de uma célula do **Dia** dos Gastos Recorrentes: número inteiro de 1 a 31, texto
+/// numérico, ou o dia de uma data. Qualquer outra coisa é `null`.
+int? recurringDayOf(XlsxValue value) {
+  final day = switch (value) {
+    XlsxDate(:final value) => value.day,
+    XlsxNumber(:final value) when value == value.roundToDouble() => value.toInt(),
+    XlsxText(:final value) => int.tryParse(value.trim()),
+    _ => null,
+  };
+  return day != null && day >= 1 && day <= 31 ? day : null;
+}
+
+/// A data com o dia [day] que cai dentro das datas da aba ([first] a [last]): tenta o mês de [first] e o
+/// de [last] (mês curto vale o último dia) e fica com a que está dentro; se nenhuma está, a mais perto.
+DateTime recurringDateInWindow(int day, DateTime first, DateTime last) {
+  DateTime inMonth(int year, int month) {
+    final lastDay = DateTime(year, month + 1, 0).day;
+    return DateTime(year, month, day > lastDay ? lastDay : day);
+  }
+
+  final a = inMonth(first.year, first.month);
+  final b = inMonth(last.year, last.month);
+  bool inside(DateTime d) => !d.isBefore(first) && !d.isAfter(last);
+  if (inside(a)) return a;
+  if (inside(b)) return b;
+  // Nenhuma dentro: a mais perto de uma das pontas.
+  final candidates = [a, b];
+  candidates.sort((x, y) {
+    int gap(DateTime d) => d.isBefore(first) ? first.difference(d).inDays : d.difference(last).inDays;
+    return gap(x).compareTo(gap(y));
+  });
+  final best = candidates.first;
+  return best.isBefore(first) ? first : (best.isAfter(last) ? last : best);
 }

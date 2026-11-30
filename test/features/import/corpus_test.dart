@@ -108,6 +108,13 @@ void main() {
             reason: parsed.rowErrors.join('\n'),
           );
 
+          // Gastos Recorrentes (feat 0032): só nas planilhas que têm a tabela.
+          if (n.containsKey('recorrentes')) {
+            expect(parsed.recorrentes, hasLength(n['recorrentes']), reason: 'recorrentes');
+            expect(parsed.recurringIgnored, n['recorrentesIgnorados'], reason: 'recorrentes ignorados (valor zero)');
+            expect(_sum(parsed.recorrentes), expected.totaisCents['recorrentes'], reason: 'total de recorrentes');
+          }
+
           final t = expected.totaisCents;
           expect(
             _sum(parsed.despesas),

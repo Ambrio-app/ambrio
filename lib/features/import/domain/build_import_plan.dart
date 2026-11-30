@@ -12,9 +12,13 @@ class ImportPlan {
     required this.rows,
     required this.errors,
     this.leftOutByChoice = 0,
+    this.templates = const [],
   });
 
   final List<ImportPlanRow> rows;
+
+  /// Os recorrentes a criar (feat 0032), da aba mais recente.
+  final List<RecurrenceTemplate> templates;
   final List<String> errors;
 
   /// Linhas que o usuário deixou de fora ao marcar um banco como "não importar".
@@ -51,7 +55,16 @@ List<String> importNotes(ParsedSheetData parsed, List<ImportPlanRow> plan) {
   final undated = plan.where((p) => p.row.undated).length;
   final parcelas = plan.where((p) => p.row.originalDate != null).length;
   final semCartao = plan.where((p) => p.row.cardUnknown).length;
+  final recorrentes = plan.where((p) => p.recurringDay != null).length;
+  // Várias abas: quantas linhas veio de cada uma, na ordem em que foram lidas.
+  final bySheet = <String, int>{};
+  for (final p in plan) {
+    final name = p.sheetName;
+    if (name != null) bySheet[name] = (bySheet[name] ?? 0) + 1;
+  }
   return [
+    if (bySheet.length > 1)
+      '${bySheet.length} abas: ${[for (final e in bySheet.entries) '${e.key} (${e.value})'].join(', ')}.',
     if (unchecked > 0)
       '${unchecked == 1 ? '1 veio desmarcada' : '$unchecked vieram desmarcadas'} para você revisar (já importada antes, ou data muito longe do mês da aba).',
     if (parcelas > 0)
@@ -70,7 +83,14 @@ List<String> importNotes(ParsedSheetData parsed, List<ImportPlanRow> plan) {
       parsed.mirrorsConsumed == 1
           ? '1 transferência aparecia duas vezes (saída e entrada) e entra uma vez só.'
           : '${parsed.mirrorsConsumed} transferências apareciam duas vezes (saída e entrada) e entram uma vez só.',
-    'Tabelas de gastos recorrentes ainda não são importadas.',
+    if (recorrentes > 0)
+      recorrentes == 1
+          ? '1 gasto recorrente entra como lançamento do mês (no dia indicado na planilha).'
+          : '$recorrentes gastos recorrentes entram como lançamentos do mês (no dia indicado na planilha).',
+    if (parsed.recurringIgnored > 0)
+      parsed.recurringIgnored == 1
+          ? '1 gasto recorrente sem valor (ou com valor zero) foi ignorado.'
+          : '${parsed.recurringIgnored} gastos recorrentes sem valor (ou com valor zero) foram ignorados.',
   ];
 }
 
@@ -101,7 +121,10 @@ Future<ImportPlan> buildImportPlan({
   required Map<String, int> mapped,
   required IsDuplicate isDuplicate,
   Set<String> skipped = const {},
+  String? sheetName,
 }) async {
+  // Com várias abas, o número da linha repete: o erro diz de qual aba é.
+  final where = sheetName == null ? '' : 'Aba $sheetName: ';
   final rows = <ImportPlanRow>[];
   final errors = <String>[];
   var leftOutByChoice = 0;
@@ -122,12 +145,12 @@ Future<ImportPlan> buildImportPlan({
     final toAccountId = destinoKey == null ? null : mapped[destinoKey];
 
     if (accountId == null || (destinoKey != null && toAccountId == null)) {
-      errors.add('Linha ${row.sheetRow} ("${row.nome}"): conta ou cartão sem mapeamento; ignorada.');
+      errors.add('${where}Linha ${row.sheetRow} ("${row.nome}"): conta ou cartão sem mapeamento; ignorada.');
       continue;
     }
     if (toAccountId != null && toAccountId == accountId) {
       errors.add(
-        'Linha ${row.sheetRow} ("${row.nome}"): origem e destino foram '
+        '${where}Linha ${row.sheetRow} ("${row.nome}"): origem e destino foram '
         'mapeados para a mesma conta; ignorada.',
       );
       continue;
@@ -169,9 +192,36 @@ Future<ImportPlan> buildImportPlan({
         note: note,
         include: reason == null,
         reason: reason,
+        sheetName: sheetName,
+        recurringDay: row.recurringDay,
       ),
     );
   }
 
   return ImportPlan(rows: rows, errors: errors, leftOutByChoice: leftOutByChoice);
+}
+
+/// Diz se já existe um recorrente igual (mesma descrição, conta e dia do mês).
+typedef RecurrenceExists = Future<bool> Function({required int accountId, required String description, required int dayOfMonth});
+
+/// Os recorrentes a criar a partir das linhas de "Gastos Recorrentes" de **uma** aba (a mais recente).
+///
+/// Só entra quem tem conta mapeada (e não foi pulada). O que já existe no app vem desmarcado.
+Future<List<RecurrenceTemplate>> buildRecurrenceTemplates({
+  required ParsedSheetData parsed,
+  required Map<String, int> mapped,
+  required RecurrenceExists exists,
+  Set<String> skipped = const {},
+}) async {
+  final templates = <RecurrenceTemplate>[];
+  for (final row in parsed.recorrentes) {
+    if (skipped.contains(row.mappingKey)) continue;
+    final accountId = mapped[row.mappingKey];
+    if (accountId == null) continue;
+    final already = await exists(accountId: accountId, description: row.nome, dayOfMonth: row.recurringDay!);
+    templates.add(
+      RecurrenceTemplate(row: row, accountId: accountId, include: !already, alreadyExists: already),
+    );
+  }
+  return templates;
 }

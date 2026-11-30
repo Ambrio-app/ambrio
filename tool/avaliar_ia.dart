@@ -160,11 +160,15 @@ Future<int> _run(List<String> args) async {
           var detalhe = '';
           try {
             final got = await locator.locate(grid, sheetName: entry.key);
-            ok = _same(got.despesasGerais, entry.value.despesasGerais) && _same(got.entradaDeValor, entry.value.entradaDeValor);
+            // Gastos Recorrentes (feat 0032): opcional; quando o `.esperado.json` não traz, não é exigido.
+            ok = _same(got.despesasGerais, entry.value.despesasGerais) &&
+                _same(got.entradaDeValor, entry.value.entradaDeValor) &&
+                _same(got.gastosRecorrentes, entry.value.gastosRecorrentes);
             detalhe = ok
                 ? ''
-                : 'esperado D=${_describe(entry.value.despesasGerais)} E=${_describe(entry.value.entradaDeValor)}; '
-                      'veio D=${_describe(got.despesasGerais)} E=${_describe(got.entradaDeValor)}';
+                : 'esperado D=${_describe(entry.value.despesasGerais)} E=${_describe(entry.value.entradaDeValor)} '
+                      'R=${_describe(entry.value.gastosRecorrentes)}; '
+                      'veio D=${_describe(got.despesasGerais)} E=${_describe(got.entradaDeValor)} R=${_describe(got.gastosRecorrentes)}';
           } on LlmLocatorException catch (e) {
             indisponivel = e.retryable; // só sobra retryable se o retry esgotou
             detalhe = e.message.replaceAll(RegExp(r'\s+'), ' ');

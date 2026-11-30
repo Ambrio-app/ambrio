@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../settings/presentation/ai_settings_screen.dart';
+import '../domain/import_batch.dart';
 
 /// Erro atual da importação, em português, com o detalhe técnico embaixo.
 class ImportErrorBanner extends StatelessWidget {
@@ -81,6 +82,44 @@ class ImportFallbackBanner extends StatelessWidget {
             child: Text(
               note,
               style: TextStyle(color: colors.onTertiaryContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// As abas que não puderam ser lidas (feat 0029), com o motivo e o botão para tentar de novo só elas.
+class ImportFailedSheetsBanner extends StatelessWidget {
+  const ImportFailedSheetsBanner({super.key, required this.failed, required this.busy, required this.onRetry});
+
+  final List<FailedSheet> failed;
+  final bool busy;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (failed.isEmpty) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: colors.errorContainer, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Não consegui ler: ${[for (final f in failed) f.name].join(', ')}.',
+            style: TextStyle(color: colors.onErrorContainer, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(failed.first.message, style: TextStyle(color: colors.onErrorContainer)),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: busy ? null : onRetry,
+              child: Text(failed.length == 1 ? 'Tentar de novo só essa' : 'Tentar de novo só essas'),
             ),
           ),
         ],

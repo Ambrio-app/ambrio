@@ -53,6 +53,8 @@ class ImportPlanTile extends StatelessWidget {
             ParsedKind.billPayment => '${row.banco} → cartão ${row.destino}',
             _ => null,
           },
+          if (plan.recurringDay != null) 'recorrente, dia ${plan.recurringDay}',
+          ?plan.sheetName,
           ?reasonText,
         ].join(' · '),
         style: reasonText == null

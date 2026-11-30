@@ -89,8 +89,9 @@ class AnthropicTableLocator implements PingableLocator {
       'properties': {
         'despesasGerais': _locationSchema('Tabela "Despesas Gerais", ou null.'),
         'entradaDeValor': _locationSchema('Tabela "Entrada de Valor", ou null.'),
+        'gastosRecorrentes': _locationSchema('Tabela "Gastos Recorrentes", ou null.'),
       },
-      'required': ['despesasGerais', 'entradaDeValor'],
+      'required': ['despesasGerais', 'entradaDeValor', 'gastosRecorrentes'],
     },
   };
 
@@ -150,6 +151,8 @@ class AnthropicTableLocator implements PingableLocator {
         return TableLocations(
           despesasGerais: _location(input['despesasGerais']),
           entradaDeValor: _location(input['entradaDeValor']),
+          // Opcional: uma resposta sem o campo vale como "não achei".
+          gastosRecorrentes: _location(input['gastosRecorrentes']),
         );
       }
     }
