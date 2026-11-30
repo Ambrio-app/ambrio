@@ -170,7 +170,7 @@ final class FutureInstallmentsProvider
 }
 
 String _$futureInstallmentsHash() =>
-    r'2b59cad51e71f87efef1890de120714e5d483412';
+    r'11cc231a1b71185d189ab9555824230137ae3c19';
 
 /// O aviso de backup da home foi dispensado (só nesta abertura do app: na
 /// próxima, se o backup continuar vencido, ele volta).

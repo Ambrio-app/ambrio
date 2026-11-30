@@ -55,7 +55,7 @@ class BackupService {
   /// trigger/view (o app não cria nenhum), foi alterado à mão: o trigger rodaria
   /// no primeiro `INSERT` depois de restaurar. Ao acrescentar uma tabela ao
   /// schema, acrescente aqui também (o teste de exportação real avisa se esquecer).
-  static const _knownTables = {..._requiredTables, 'import_bank_mappings'};
+  static const _knownTables = {..._requiredTables, 'import_bank_mappings', 'recurrences'};
 
   /// Quantas cópias de segurança (de antes de uma restauração) ficam guardadas.
   static const keepSafetyCopies = 3;

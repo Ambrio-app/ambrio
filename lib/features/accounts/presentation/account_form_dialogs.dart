@@ -40,10 +40,23 @@ String accountInUseMessage(AccountInUseException e) =>
     'Esta conta tem ${Formatters.count(e.entryCount, 'lançamento', 'lançamentos')}. '
     'Exclua-${e.entryCount == 1 ? 'o' : 'os'} antes de excluir a conta.';
 
+/// Por que a conta não pôde ser excluída (tem recorrentes).
+String accountHasRecurrencesMessage(AccountHasRecurrencesException e) =>
+    'Esta conta tem ${Formatters.count(e.recurrenceCount, 'recorrente', 'recorrentes')}. '
+    'Exclua-${e.recurrenceCount == 1 ? 'o' : 'os'} antes de excluir a conta.';
+
 /// Por que a conta não pôde ser excluída (é dona de cartões).
 String accountHasCardsMessage(AccountHasCardsException e) =>
     'Esta conta é dona de ${e.cardCount} ${e.cardCount == 1 ? 'cartão' : 'cartões'}. '
     'Passe ${e.cardCount == 1 ? 'o cartão' : 'os cartões'} para outra conta antes.';
+
+/// Por que a conta não pôde ser excluída, ou `null` se o erro é outro.
+String? accountDeleteBlockedMessage(Object e) => switch (e) {
+  AccountInUseException() => accountInUseMessage(e),
+  AccountHasRecurrencesException() => accountHasRecurrencesMessage(e),
+  AccountHasCardsException() => accountHasCardsMessage(e),
+  _ => null,
+};
 
 /// O aviso depois de salvar com um ajuste de saldo pendente.
 String accountSavedAdjustmentMessage(int delta) => delta == 0

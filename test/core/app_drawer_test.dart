@@ -18,6 +18,8 @@ import 'package:ambrio/features/import/presentation/import_providers.dart';
 import 'package:ambrio/features/import/presentation/import_screen.dart';
 import 'package:ambrio/features/settings/presentation/settings_screen.dart';
 
+import 'package:ambrio/features/entries/presentation/recurrences_screen.dart';
+
 import '../support/menu.dart';
 import '../support/real_fonts.dart';
 
@@ -74,12 +76,12 @@ void main() {
     expect(find.byTooltip('Configurações'), findsNothing);
   });
 
-  testWidgets('o menu lista os quatro destinos, com Início marcado na home', (tester) async {
+  testWidgets('o menu lista os cinco destinos, com Início marcado na home', (tester) async {
     await pumpApp(tester);
     await openDrawer(tester);
 
     final drawer = find.byType(NavigationDrawer);
-    for (final label in ['Início', 'Contas e cartões', 'Importar planilha', 'Configurações']) {
+    for (final label in ['Início', 'Contas e cartões', 'Recorrentes', 'Importar planilha', 'Configurações']) {
       expect(find.descendant(of: drawer, matching: find.text(label)), findsOneWidget, reason: label);
     }
     expect(find.descendant(of: drawer, matching: find.text('Ambrio')), findsOneWidget);
@@ -104,7 +106,17 @@ void main() {
 
     expect(find.byType(SettingsScreen), findsOneWidget);
     await openDrawer(tester);
-    expect(selectedIndex(tester), 3);
+    expect(selectedIndex(tester), AppDestination.settings.index);
+  });
+
+  testWidgets('Recorrentes abre a lista e o item fica marcado', (tester) async {
+    await pumpApp(tester);
+    await goTo(tester, 'Recorrentes');
+
+    expect(find.byType(RecurrencesScreen), findsOneWidget);
+    expect(find.text('Nenhum recorrente ainda'), findsOneWidget);
+    await openDrawer(tester);
+    expect(selectedIndex(tester), AppDestination.recurrences.index);
   });
 
   testWidgets('Início volta para a home', (tester) async {

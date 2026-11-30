@@ -7,8 +7,8 @@ projeto (Ambrio, antes chamado IziFnc).
 ## 1. Impressão digital do arquivo (SHA-256)
 
 ```bash
-sha256sum Ambrio-1.1.1-arm64.apk        # Linux e macOS: shasum -a 256
-Get-FileHash Ambrio-1.1.1-arm64.apk     # Windows (PowerShell)
+sha256sum Ambrio-1.2.0-arm64.apk        # Linux e macOS: shasum -a 256
+Get-FileHash Ambrio-1.2.0-arm64.apk     # Windows (PowerShell)
 ```
 
 O resultado tem de ser igual ao da tabela (e ao das notas da Release).
@@ -18,7 +18,7 @@ O resultado tem de ser igual ao da tabela (e ao das notas da Release).
 Com o `apksigner` do Android SDK (pasta `build-tools`):
 
 ```bash
-apksigner verify --print-certs Ambrio-1.1.1-arm64.apk
+apksigner verify --print-certs Ambrio-1.2.0-arm64.apk
 ```
 
 Deve dizer `Verifies` e mostrar o certificado `CN=IziFnc, O=IziFnc, C=BR` (o nome do certificado continua o antigo, de propósito: é a mesma chave de sempre) com o SHA-256 da tabela.
@@ -28,6 +28,7 @@ O certificado é o mesmo em todas as versões: se mudar, **não instale** e abra
 
 | Versão | SHA-256 do APK (`arm64`) |
 |---|---|
+| 1.2.0 | `af7b26726da5c05cb8cb008f2e4f104c4dfc1b464fffa6319d8ebf1a8b4cfa74` |
 | 1.1.1 | `c88f9146d8ae933adf29ec35f50ff068115be826f98b13d07971b0b4e1eb6557` |
 | 1.1.0 | `b0a9083732c268fbc0b39847c66937f69744653787f713ea260e2373a7a36bc8` |
 | 1.0.4 | `1cdc037249a4035d191ad34ee90bc297cf61755113f9af8b983a1d55b1d31909` |

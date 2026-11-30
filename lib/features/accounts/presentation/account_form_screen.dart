@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../entries/presentation/pay_bill_button.dart';
 import '../../../core/database/repositories.dart';
-import '../data/accounts_repository.dart';
 import '../domain/account_day_field.dart';
 import '../domain/account_kind.dart';
 import 'account_balance_tile.dart';
@@ -289,12 +288,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     try {
       await ref.read(accountsRepositoryProvider).delete(widget.accountId!);
       if (mounted) _leave();
-    } on AccountInUseException catch (e) {
+    } catch (e) {
+      final message = accountDeleteBlockedMessage(e);
+      if (message == null) rethrow;
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(accountInUseMessage(e))));
-    } on AccountHasCardsException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(accountHasCardsMessage(e))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 }

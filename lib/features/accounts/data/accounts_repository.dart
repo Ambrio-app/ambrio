@@ -4,6 +4,16 @@ import '../../../core/database/app_database.dart';
 import '../../entries/data/entries_repository.dart';
 import '../domain/account_kind.dart';
 
+/// Tentativa de excluir uma conta que ainda tem recorrentes (feat 0032).
+class AccountHasRecurrencesException implements Exception {
+  const AccountHasRecurrencesException(this.recurrenceCount);
+
+  final int recurrenceCount;
+
+  @override
+  String toString() => 'AccountHasRecurrencesException($recurrenceCount recorrentes)';
+}
+
 /// Tentativa de excluir uma conta que ainda tem lançamentos.
 class AccountInUseException implements Exception {
   const AccountInUseException(this.entryCount);
@@ -171,6 +181,8 @@ class AccountsRepository {
   Future<void> delete(int id) async {
     final count = await _entries.countForAccount(id);
     if (count > 0) throw AccountInUseException(count);
+    final recurrences = await _entries.recurrences.countForAccount(id);
+    if (recurrences > 0) throw AccountHasRecurrencesException(recurrences);
     final cards = await countCardsOf(id);
     if (cards > 0) throw AccountHasCardsException(cards);
     await (_db.delete(_db.accounts)..where((a) => a.id.equals(id))).go();

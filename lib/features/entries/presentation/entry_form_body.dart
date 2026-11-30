@@ -70,7 +70,7 @@ class EntryFormBody extends ConsumerWidget {
       currentInstallment: m.currentInstallment,
       onInstallmentsChanged: m.setInstallments,
       onCurrentInstallmentChanged: (k) => m.update(() => m.currentInstallment = k),
-      installmentNote: m.isEditing ? installmentNoteOf(m.original) : null,
+      installmentNote: m.isEditing ? originNoteOf(m.original) : null,
       onPickDate: () async {
         final picked = await pickEntryDate(context, m.date);
         if (picked != null) m.update(() => m.date = picked);

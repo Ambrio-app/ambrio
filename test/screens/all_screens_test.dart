@@ -16,7 +16,10 @@ import 'package:ambrio/features/accounts/presentation/accounts_screen.dart';
 import 'package:ambrio/features/entries/data/entries_repository.dart';
 import 'package:ambrio/features/entries/domain/entry_type.dart';
 import 'package:ambrio/features/entries/presentation/bill_payment_screen.dart';
+import 'package:ambrio/features/entries/data/recurrences_repository.dart';
 import 'package:ambrio/features/entries/presentation/entry_form_screen.dart';
+import 'package:ambrio/features/entries/presentation/recurrence_form_screen.dart';
+import 'package:ambrio/features/entries/presentation/recurrences_screen.dart';
 import 'package:ambrio/features/import/presentation/import_screen.dart';
 import 'package:ambrio/features/settings/data/settings_repository.dart';
 import 'package:ambrio/features/import/data/ai_slots_store.dart';
@@ -83,6 +86,18 @@ void main() {
     await add(cartao, EntryType.expense, 'Supermercado Atacadão Ribeirão Preto Loja 12', 1234567);
     await add(conta, EntryType.transfer, 'Transferência para reserva de emergência', 250000, to: outra);
     await add(conta, EntryType.billPayment, 'Pagamento fatura Cartão Platinum Internacional', 150000, to: cartao);
+    await entries.recurrences.save(
+      RecurrenceDraft(
+        accountId: conta,
+        type: EntryType.expense,
+        description: 'Aluguel do apartamento com condomínio e taxa de limpeza',
+        amountCents: 987654,
+        dayOfMonth: 31,
+        startDate: DateTime.now().add(const Duration(days: 40)),
+        endDate: DateTime.now().add(const Duration(days: 700)),
+        note: 'Observação comprida para conferir a quebra de linha na lista',
+      ),
+    );
   });
   tearDown(() => db.close().timeout(const Duration(seconds: 5), onTimeout: () {}));
 
@@ -281,6 +296,9 @@ final _screens = <_Screen>[
   }),
   _Screen('Pagar fatura · cartão', (tester) => _go(tester, BillPaymentScreen.pathFor(3))),
   _Screen('Lançamento · editar', (tester) => _go(tester, '/lancamento/1')),
+  _Screen('Recorrentes', (tester) => _go(tester, RecurrencesScreen.path)),
+  _Screen('Novo recorrente', (tester) => _go(tester, RecurrenceFormScreen.newPath)),
+  _Screen('Recorrente · editar', (tester) => _go(tester, RecurrenceFormScreen.editPath(1))),
   _Screen('Importar planilha', (tester) => _go(tester, ImportScreen.path)),
   _Screen('Configurações', (tester) => _go(tester, SettingsScreen.path)),
   _Screen('Configurações · Geral', (tester) => _go(tester, GeneralSettingsScreen.path)),

@@ -59,6 +59,7 @@ e **como conferir** que funciona.
 | [0057](0057-arquivos-menores.md) | Arquivos menores com modularização de verdade: repositório, formulário de lançamento, tela do mês, conta, pagar fatura, importação (sem `part` de tamanho) | 2026-11-28 | ✅ concluído |
 | [0058](0058-camadas.md) | Regras de camadas escritas (docs/ARQUITETURA.md) e verificadas no CI (tool/camadas.dart, exceções que só encolhem) | 2026-11-28 | ✅ concluído |
 | [0059](0059-relatorio-e-previa.md) | Achados do roteiro no emulador: o relatório em PDF falhava (provedor descartado) e a prévia das parcelas dizia o mês da data, não o da fatura | 2026-11-28 | ✅ concluído |
+| [0032](0032-recorrentes.md) | Recorrentes: o app lança sozinho, todo mês, o que se repete (despesa e entrada, conta ou cartão), com início, fim e pausa; schema v11 | 2026-11-30 | ✅ concluído |
 | [0027](0027-juros-percentual.md) | Pagar fatura com juros em %: seletor R$ ou %, valor calculado ao vivo sobre o em aberto | 2026-11-25 | ✅ concluído |
 
 ## Backlog

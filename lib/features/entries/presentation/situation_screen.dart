@@ -15,6 +15,7 @@ import '../domain/month_summary.dart';
 import 'bill_payment_screen.dart';
 import 'entry_filters_provider.dart';
 import 'month_providers.dart';
+import 'recurrences_providers.dart';
 import 'month_situation_widgets.dart' show cardSpendLabel;
 
 const _tabular = [FontFeature.tabularFigures()];
@@ -102,6 +103,7 @@ class _Content extends ConsumerWidget {
     final summary = situation.summary;
     final future = ref.watch(futureInstallmentsProvider).value ?? const <int, int>{};
     final futureTotal = future.values.fold(0, (a, b) => a + b);
+    final upcoming = ref.watch(upcomingRecurrencesProvider).value ?? (expenses: 0, incomes: 0);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -117,6 +119,11 @@ class _Content extends ConsumerWidget {
           MoneyText(futureTotal, style: theme.textTheme.bodyMedium, prefix: 'Parcelas a vencer '),
           Text('Compras parceladas em meses futuros: ainda não entram nas faturas abertas.', style: muted),
         ],
+        // Recorrentes que ainda caem neste mês: previsão, fora do saldo e do "em aberto".
+        if (upcoming.expenses > 0)
+          MoneyText(upcoming.expenses, style: theme.textTheme.bodyMedium, prefix: 'Recorrentes a vencer neste mês '),
+        if (upcoming.incomes > 0)
+          MoneyText(upcoming.incomes, style: theme.textTheme.bodyMedium, prefix: 'Entradas recorrentes a vir neste mês '),
         heading('Seu dinheiro'),
         Text('Toque numa conta para ver só os lançamentos dela.', style: muted),
         for (final b in situation.accountBalances) ...[

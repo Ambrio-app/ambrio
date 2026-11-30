@@ -10,6 +10,7 @@ import '../domain/entry_with_account.dart';
 import 'entry_balances.dart';
 import 'entry_competences.dart';
 import 'installments_repository.dart';
+import 'recurrences_repository.dart';
 
 
 /// O que o formulário manda gravar. `id == null` cria; senão, atualiza.
@@ -26,6 +27,7 @@ class EntryDraft {
     this.installmentGroupId,
     this.installmentNumber,
     this.installmentCount,
+    this.recurrenceId,
   });
 
   final int? id;
@@ -47,6 +49,9 @@ class EntryDraft {
   final String? installmentGroupId;
   final int? installmentNumber;
   final int? installmentCount;
+
+  /// Lançamento criado por um recorrente (feat 0032). Ao **editar**, nulo significa "não mexer".
+  final int? recurrenceId;
 }
 
 class EntriesRepository {
@@ -56,14 +61,13 @@ class EntriesRepository {
   final AppDatabase _db;
   final Clock _now;
 
-  /// Saldos e compra parcelada vivem em classes próprias (responsabilidades à parte);
-  /// o repositório é a porta de entrada para as duas.
+  /// Saldos, parcelas e recorrentes vivem em classes próprias; o repositório é a porta de entrada.
   late final EntryBalances balances = EntryBalances(_db, _now);
   late final EntryCompetences _competences = EntryCompetences(_db);
   late final InstallmentsRepository installments = InstallmentsRepository(this, _db, _now);
+  late final RecurrencesRepository recurrences = RecurrencesRepository(this, _db, _now);
 
-  /// Lançamentos de um mês de competência, mais recentes primeiro, com a conta
-  /// e (em transferência) a conta de destino.
+  /// Lançamentos de um mês de competência, mais recentes primeiro, com a conta e o destino.
   Stream<List<EntryWithAccount>> watchMonth(YearMonth month) {
     final destination = _db.alias(_db.accounts, 'destination');
     final query =
@@ -135,6 +139,7 @@ class EntriesRepository {
       installmentGroupId: Value.absentIfNull(draft.installmentGroupId),
       installmentNumber: Value.absentIfNull(draft.installmentNumber),
       installmentCount: Value.absentIfNull(draft.installmentCount),
+      recurrenceId: Value.absentIfNull(draft.recurrenceId),
       // Transferência segue a regra da origem — o dinheiro sai de lá.
       competence: Value(
         _competences.of(account, date, await _competences.monthStartDay()).key,
@@ -251,9 +256,8 @@ class EntriesRepository {
     return (await query.getSingle()).read(count) ?? 0;
   }
 
-  /// Saldos (ver [EntryBalances]): atalhos para o que quase todo mundo consulta.
+  /// Saldos (ver [EntryBalances]).
   Stream<Map<int, int>> watchBalances({DateTime? today}) => balances.watch(today: today);
-
   Future<int> balanceOf(int accountId, {DateTime? today}) => balances.of(accountId, today: today);
 
   /// Ajusta o saldo para bater com o banco, registrando a diferença.
@@ -275,20 +279,16 @@ class EntriesRepository {
     final delta = targetBalance - await balances.of(accountId, today: date);
     if (delta == 0) return 0;
 
-    await _db
-        .into(_db.entries)
-        .insert(
-          EntriesCompanion.insert(
-            accountId: accountId,
-            type: delta > 0
-                ? EntryType.adjustmentIncrease
-                : EntryType.adjustmentDecrease,
-            description: 'Ajuste de saldo',
-            amountCents: delta.abs(),
-            date: date,
-            competence: _competences.of(account, date, await _competences.monthStartDay()).key,
-          ),
-        );
+    await _db.into(_db.entries).insert(
+      EntriesCompanion.insert(
+        accountId: accountId,
+        type: delta > 0 ? EntryType.adjustmentIncrease : EntryType.adjustmentDecrease,
+        description: 'Ajuste de saldo',
+        amountCents: delta.abs(),
+        date: date,
+        competence: _competences.of(account, date, await _competences.monthStartDay()).key,
+      ),
+    );
     return delta;
   }
 

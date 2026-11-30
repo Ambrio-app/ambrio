@@ -4,6 +4,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import '../../features/accounts/data/accounts_table.dart';
 import '../../features/accounts/domain/account_kind.dart';
 import '../../features/entries/data/entries_table.dart';
+import '../../features/entries/data/recurrences_table.dart';
 import '../../features/entries/domain/entry_type.dart';
 import '../../features/import/data/import_bank_mappings_table.dart';
 import '../../features/settings/data/settings_table.dart';
@@ -14,7 +15,7 @@ import 'database_file.dart';
 part 'app_database.drift.dart';
 
 /// Banco local do Ambrio (SQLite via Drift).
-@DriftDatabase(tables: [Accounts, Entries, AppSettings, ImportBankMappings])
+@DriftDatabase(tables: [Accounts, Entries, AppSettings, ImportBankMappings, Recurrences])
 class AppDatabase extends _$AppDatabase {
   /// Construtor para testes, que abrem um banco em memória.
   AppDatabase(super.e);
@@ -51,7 +52,8 @@ class AppDatabase extends _$AppDatabase {
   /// - v8: `app_settings.tour_step`, parada atual do tour guiado (feat 0026)
   /// - v9: consentimento de IA e aviso de privacidade em `app_settings` (feat 0038)
   /// - v10: `entries.installment_*`, compra parcelada no cartão (feat 0031)
-  static const int currentSchemaVersion = 10;
+  /// - v11: tabela `recurrences` e `entries.recurrence_id`, lançamentos recorrentes (feat 0032)
+  static const int currentSchemaVersion = 11;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -133,6 +135,12 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(schema.entries, schema.entries.installmentGroupId);
         await m.addColumn(schema.entries, schema.entries.installmentNumber);
         await m.addColumn(schema.entries, schema.entries.installmentCount);
+      },
+      from10To11: (m, schema) async {
+        // Só adiciona: uma tabela nova e uma coluna anulável. Todo lançamento que já
+        // existe fica "não recorrente" (nulo) e nenhum valor, data ou competência muda.
+        await m.createTable(schema.recurrences);
+        await m.addColumn(schema.entries, schema.entries.recurrenceId);
       },
     ),
     beforeOpen: (details) async {

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/entries/presentation/recurrence_sync.dart';
 import 'features/settings/domain/appearance.dart';
 import 'features/settings/presentation/settings_providers.dart';
 
@@ -21,12 +22,16 @@ class _AmbrioAppState extends ConsumerState<AmbrioApp> {
   // rebuilds — daí o State em vez de criá-lo dentro do build.
   late final GoRouter _router = createAppRouter();
 
+  // O aviso dos recorrentes lançados sai por aqui (a sincronização mora acima das telas).
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
   @override
   Widget build(BuildContext context) {
     // Enquanto o banco não responde, vale o padrão (segue o sistema).
     final appearance = ref.watch(appearanceProvider).value ?? const Appearance();
     return MaterialApp.router(
       title: 'Ambrio',
+      scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(highContrast: appearance.highContrast),
       darkTheme: AppTheme.dark(highContrast: appearance.highContrast),
@@ -34,13 +39,16 @@ class _AmbrioAppState extends ConsumerState<AmbrioApp> {
       // O tamanho escolhido multiplica o do sistema, não o substitui.
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(
-            textScaler: TextScaler.linear(
-              media.textScaler.scale(1.0) * appearance.textScale,
+        return RecurrenceSync(
+          messengerKey: _messengerKey,
+          child: MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(
+                media.textScaler.scale(1.0) * appearance.textScale,
+              ),
             ),
+            child: child!,
           ),
-          child: child!,
         );
       },
       routerConfig: _router,

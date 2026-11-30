@@ -65,4 +65,9 @@ class Entries extends Table {
 
   /// Quantas parcelas a compra tem no total; nulo em lançamento comum.
   IntColumn get installmentCount => integer().nullable()();
+
+  /// Lançamento criado por um recorrente (feat 0032): o id do modelo em `recurrences`.
+  /// Sem chave estrangeira de propósito: apagar o modelo não mexe nos lançamentos.
+  /// Nulo em lançamento comum (e em todo lançamento anterior à v11).
+  IntColumn get recurrenceId => integer().nullable()();
 }

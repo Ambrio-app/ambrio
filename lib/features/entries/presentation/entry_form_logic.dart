@@ -150,7 +150,13 @@ Future<void> deleteEntryWithUndo(BuildContext context, EntriesRepository repo, E
   showEntryDeletedUndo(messenger, repo, entry);
 }
 
-/// Ao editar uma parcela: lembra de qual compra ela é e que editar muda só ela.
-String? installmentNoteOf(Entry? entry) => entry?.installmentCount == null
-    ? null
-    : 'Parcela ${entry!.installmentNumber}/${entry.installmentCount} de uma compra parcelada. Editar muda só esta parcela.';
+/// Ao editar uma parcela ou um lançamento de recorrente: lembra de onde ele veio e que
+/// editar muda só ele.
+String? originNoteOf(Entry? entry) {
+  if (entry == null) return null;
+  if (entry.installmentCount != null) {
+    return 'Parcela ${entry.installmentNumber}/${entry.installmentCount} de uma compra parcelada. Editar muda só esta parcela.';
+  }
+  if (entry.recurrenceId != null) return 'Veio de um recorrente. Editar muda só este lançamento.';
+  return null;
+}

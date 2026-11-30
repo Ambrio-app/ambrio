@@ -68,6 +68,7 @@ class EntryTile extends StatelessWidget {
           Formatters.dayMonth(entry.date),
           where,
           if (entry.installmentCount != null) 'parcela ${entry.installmentNumber}/${entry.installmentCount}',
+          if (entry.recurrenceId != null) 'recorrente',
           ?entry.note,
         ].join(' · '),
         maxLines: 1,

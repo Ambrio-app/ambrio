@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/entries/presentation/month_screen.dart';
+import '../../features/entries/presentation/recurrences_screen.dart';
 import '../../features/import/presentation/import_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 
@@ -15,6 +16,7 @@ enum AppDestination {
     Icons.account_balance_wallet,
     AccountsScreen.path,
   ),
+  recurrences('Recorrentes', Icons.event_repeat_outlined, Icons.event_repeat, RecurrencesScreen.path),
 
   /// Um fluxo em passos, mas um destino do menu como os outros: tem o botão do
   /// menu (não uma seta de voltar, que levava de volta para a tela de onde se

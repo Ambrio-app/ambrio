@@ -6,6 +6,8 @@ import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/entries/presentation/bill_payment_screen.dart';
 import '../../features/entries/presentation/entry_form_screen.dart';
 import '../../features/entries/presentation/month_screen.dart';
+import '../../features/entries/presentation/recurrence_form_screen.dart';
+import '../../features/entries/presentation/recurrences_screen.dart';
 import '../../features/entries/presentation/situation_screen.dart';
 import '../utils/clock.dart';
 import '../utils/year_month.dart';
@@ -66,6 +68,18 @@ GoRouter createAppRouter() => GoRouter(
       path: AccountFormScreen.editPattern,
       builder: (context, state) =>
           AccountFormScreen(accountId: int.parse(state.pathParameters['id']!)),
+    ),
+    GoRoute(
+      path: RecurrencesScreen.path,
+      builder: (context, state) => const RecurrencesScreen(),
+    ),
+    GoRoute(
+      path: RecurrenceFormScreen.newPath,
+      builder: (context, state) => const RecurrenceFormScreen(),
+    ),
+    GoRoute(
+      path: RecurrenceFormScreen.editPattern,
+      builder: (context, state) => RecurrenceFormScreen(recurrenceId: int.parse(state.pathParameters['id']!)),
     ),
     GoRoute(
       path: ImportScreen.path,
