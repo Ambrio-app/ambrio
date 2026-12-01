@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/money_text.dart';
 import '../domain/import_plan.dart';
 
 /// O resumo de um grupo da prévia da importação (feat 0049): quantas linhas, quantas
 /// estão marcadas e quanto somam, com **um** interruptor para o grupo inteiro. As
 /// linhas uma a uma ficam em "Ver mais detalhes".
-class ImportGroupSummary extends StatelessWidget {
+class ImportGroupSummary extends ConsumerWidget {
   const ImportGroupSummary({
     super.key,
     required this.icon,
@@ -23,7 +24,7 @@ class ImportGroupSummary extends StatelessWidget {
   final ValueChanged<bool> onToggleAll;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final on = rows.where((r) => r.include).toList();
     final review = rows.where((r) => r.reason != null).length;
@@ -32,7 +33,7 @@ class ImportGroupSummary extends StatelessWidget {
 
     final summary = [
       '${on.length} de ${rows.length} ${rows.length == 1 ? 'marcada' : 'marcadas'}',
-      if (on.isNotEmpty) Formatters.money(total),
+      if (on.isNotEmpty) maskedMoney(ref.watch(balancesHiddenProvider), total),
     ].join(' · ');
 
     return Card(
@@ -105,6 +106,10 @@ class ImportTemplatesSummary extends StatelessWidget {
                   Text(
                     '$on de ${templates.length} ${templates.length == 1 ? 'marcado' : 'marcados'} (da aba mais recente)',
                     style: theme.textTheme.bodyMedium,
+                  ),
+                  Text(
+                    'Entram a partir do próximo vencimento; os meses até hoje não são lançados.',
+                    style: theme.textTheme.bodySmall,
                   ),
                   if (existing > 0)
                     Text(

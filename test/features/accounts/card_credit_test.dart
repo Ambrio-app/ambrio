@@ -134,6 +134,9 @@ void main() {
       expect(find.text('Crédito $credit'), findsOneWidget);
       expect(find.textContaining('Os pagamentos passaram das compras lançadas'), findsOneWidget);
       expect(find.textContaining('-R\$ 215'), findsNothing, reason: 'o crédito nunca aparece negativo');
+      // Júri da 1.3.0: nada a pagar, então nada de botão que leva a "Nada em aberto".
+      expect(find.widgetWithText(FilledButton, 'Pagar fatura'), findsNothing);
+      expect(find.text('Ver lançamentos'), findsOneWidget);
     });
 
     testWidgets('uma compra maior que o crédito devolve o cartão ao "em aberto" normal', (tester) async {
@@ -145,6 +148,14 @@ void main() {
       expect(find.text(Formatters.money(8490)), findsOneWidget);
       expect(find.text('Crédito no cartão'), findsNothing);
     });
+  });
+
+  testWidgets('a Situação de um cartão com fatura em aberto mantém o botão Pagar fatura', (tester) async {
+    await buy(8490);
+    await openApp(tester);
+    await go(tester, SituationScreen.path, extra: YearMonth(2026, 11));
+
+    expect(find.widgetWithText(FilledButton, 'Pagar fatura'), findsOneWidget);
   });
 
   testWidgets('cartão com fatura em aberto continua como sempre (sem crédito)', (tester) async {

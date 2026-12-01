@@ -305,4 +305,61 @@ void main() {
     expect(await db.select(db.recurrences).get(), isEmpty);
     expect(find.textContaining('recorrente'), findsNothing, reason: 'o fim não fala de recorrentes criados');
   });
+
+  // Júri da 1.3.0: religar linhas "já importadas" duplica o dinheiro; o app tem de avisar antes.
+  testWidgets('religar linhas já importadas mostra o aviso e pergunta antes de repetir', (tester) async {
+    await openImportFromMenu(tester);
+    Finder importButton() => find.ancestor(
+      of: find.textContaining(RegExp(r'^Importar \d+ lançamento')),
+      matching: find.byType(FilledButton),
+    );
+
+    // Primeira importação: tudo entra.
+    await pickAllSheets(tester);
+    await tester.tap(find.text('Ler 2 abas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    await tester.tap(importButton());
+    await tester.pumpAndSettle();
+    final first = (await db.select(db.entries).get()).length;
+    expect(first, greaterThan(0));
+
+    // De novo: tudo vem desmarcado como "já importado"; a pessoa religa tudo.
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go(MonthScreen.path);
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/importar');
+    await tester.pumpAndSettle();
+    await pickAllSheets(tester);
+    await tester.tap(find.text('Ler 2 abas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('serão repetidas'), findsNothing, reason: 'nada marcado, nada a avisar');
+
+    final off = find.byWidgetPredicate((w) => w is Switch && !w.value);
+    for (var i = 0; i < 8 && off.evaluate().isNotEmpty; i++) {
+      await tester.ensureVisible(off.first);
+      await tester.tap(off.first);
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('já importadas estão marcadas e serão repetidas'), findsOneWidget);
+
+    await tester.ensureVisible(importButton());
+    await tester.tap(importButton());
+    await tester.pumpAndSettle();
+    expect(find.text('Importar linhas repetidas?'), findsOneWidget);
+
+    // Voltar não grava nada.
+    await tester.tap(find.text('Voltar'));
+    await tester.pumpAndSettle();
+    expect((await db.select(db.entries).get()).length, first);
+
+    // Importar mesmo assim repete.
+    await tester.tap(importButton());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importar mesmo assim'));
+    await tester.pumpAndSettle();
+    expect((await db.select(db.entries).get()).length, greaterThan(first));
+  });
 }

@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/widgets/money_text.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/clock.dart';
@@ -42,10 +44,12 @@ class _DataSettingsScreenState extends ConsumerState<DataSettingsScreen> {
     try {
       final actions = ref.read(backupActionsProvider);
       final bytes = await actions.exportBytes();
-      final saved = await FilePicker.saveFile(
-        dialogTitle: 'Salvar backup',
-        fileName: BackupService.fileNameFor(ref.read(clockProvider)()),
-        bytes: bytes,
+      final saved = await ref.read(balancesHiddenProvider.notifier).whileOutsideApp(
+        () => FilePicker.saveFile(
+          dialogTitle: 'Salvar backup',
+          fileName: BackupService.fileNameFor(ref.read(clockProvider)()),
+          bytes: bytes,
+        ),
       );
       if (saved == null) return; // cancelou
       await actions.markExported();
@@ -64,7 +68,9 @@ class _DataSettingsScreenState extends ConsumerState<DataSettingsScreen> {
     setState(() => _busy = true);
     try {
       final actions = ref.read(backupActionsProvider);
-      final file = await FilePicker.pickFile(dialogTitle: 'Escolher backup');
+      final file = await ref
+          .read(balancesHiddenProvider.notifier)
+          .whileOutsideApp(() => FilePicker.pickFile(dialogTitle: 'Escolher backup'));
       if (file == null) return; // cancelou
       final bytes = await file.readAsBytes();
 

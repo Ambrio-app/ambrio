@@ -7,7 +7,7 @@
 - **Saldos e totais começam escondidos** ("R$ ••••") toda vez que o app abre, como nos apps de banco; um **olhinho** mostra e esconde. Vale para o cartão da
   situação na home (Em conta, Faturas abertas, Entrou/Gastou), a tela Situação (saldos, em aberto, resumo do mês) e a lista de Contas e cartões.
 - **Fica só na sessão**: nada é gravado no banco (sem migração, sem mexer no backup). A cada abertura volta a começar escondido (decisão do autor).
-- **Não escondemos** o valor de cada lançamento, os campos de digitação nem a tela de pagar fatura (para pagar é preciso ver o valor).
+- **Não escondemos** os campos de digitação nem a tela de pagar fatura (para pagar é preciso ver o valor). **Corrigido na 1.3.1 (feat 0060):** o valor de cada lançamento, a lista de recorrentes e a prévia da importação **também** são escondidos.
 - Leitor de tela: escondido, ouve "valor oculto" (e "Faturas abertas valor oculto"); o botão se chama "Mostrar valores" ou "Ocultar valores".
 - Novo `MoneyText` central em [`money_text.dart`](../lib/core/widgets/money_text.dart); o guia ganhou uma frase sobre o olho.
 

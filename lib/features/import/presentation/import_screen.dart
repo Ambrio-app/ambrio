@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/app_drawer.dart';
 import '../../../core/widgets/double_back_to_exit.dart';
+import '../../../core/widgets/money_text.dart';
 import '../../accounts/presentation/accounts_providers.dart';
 import '../../settings/presentation/ai_consent_sheet.dart';
 import '../data/llm_table_locator.dart';
 import '../data/xlsx_workbook.dart';
 import '../domain/import_error_message.dart';
 import '../domain/build_import_plan.dart' show ImportPlan;
+import '../domain/import_plan.dart' show ImportSkipReason;
 import '../domain/parsed_row.dart';
 import 'import_banners.dart';
+import 'import_repeat_dialog.dart';
 import 'import_done_step.dart';
 import 'import_map_banks_step.dart';
 import 'import_operations.dart';
@@ -182,7 +185,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       _missingKey = false;
     });
     try {
-      final bytes = await ref.read(importFilePickerProvider)();
+      final bytes = await ref.read(balancesHiddenProvider.notifier).whileOutsideApp(ref.read(importFilePickerProvider));
       if (bytes == null) {
         setState(() => _busy = false);
         return;
@@ -278,6 +281,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   // --- Passo 4: prévia -------------------------------------------------------
 
   Future<void> _confirm() async {
+    // Linhas "já importadas" que a pessoa religou: importar de novo duplica o dinheiro (júri da 1.3.0).
+    final repeated = _importPlan.rows.where((p) => p.include && p.reason == ImportSkipReason.duplicate).length;
+    if (repeated > 0 && !await confirmRepeatedImport(context, repeated)) return;
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _error = null;

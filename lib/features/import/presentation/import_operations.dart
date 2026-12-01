@@ -6,6 +6,7 @@ import '../../entries/domain/competence.dart';
 import '../../entries/presentation/month_providers.dart';
 import '../data/llm_table_locator.dart';
 import '../data/xlsx_workbook.dart';
+import '../../../core/utils/clock.dart';
 import '../../entries/data/recurrences_repository.dart';
 import '../../entries/domain/entry_type.dart';
 import '../domain/build_import_plan.dart';
@@ -191,6 +192,7 @@ Future<ImportSaved> saveImport(
   await entries.saveAll([for (final p in included) p.toDraft()]);
 
   var created = 0;
+  final today = ref.read(clockProvider)();
   for (final t in templates.where((t) => t.include)) {
     await entries.recurrences.save(
       RecurrenceDraft(
@@ -199,10 +201,10 @@ Future<ImportSaved> saveImport(
         description: t.description,
         amountCents: t.row.valorCents,
         dayOfMonth: t.dayOfMonth,
-        startDate: t.generatedThrough,
+        startDate: t.importedDate,
         note: t.row.observacao,
       ),
-      generatedThrough: t.generatedThrough,
+      generatedThrough: t.generatedThroughFor(today),
     );
     created++;
   }

@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/money_text.dart';
 import '../../accounts/presentation/account_label.dart';
 import '../domain/entry_type.dart';
 
 /// Ajuste de saldo: só leitura + excluir. Editar o valor não faz sentido — o
 /// ajuste é a diferença de um momento; para corrigir, ajusta-se de novo.
-class AdjustmentEntryView extends StatelessWidget {
+class AdjustmentEntryView extends ConsumerWidget {
   const AdjustmentEntryView({super.key, required this.entry, required this.account, required this.onDelete});
 
   final Entry entry;
@@ -17,7 +19,7 @@ class AdjustmentEntryView extends StatelessWidget {
   final VoidCallback? onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final sign = entry.type == EntryType.adjustmentIncrease ? '+' : '−';
     final theme = Theme.of(context);
 
@@ -35,10 +37,7 @@ class AdjustmentEntryView extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            '$sign ${Formatters.money(entry.amountCents)}',
-            style: theme.textTheme.headlineMedium,
-          ),
+          MoneyText(entry.amountCents, prefix: '$sign ', style: theme.textTheme.headlineMedium),
           const SizedBox(height: 8),
           Text(
             [

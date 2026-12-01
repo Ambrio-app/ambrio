@@ -2,6 +2,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/money_text.dart';
+
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/year_month.dart';
 import '../../accounts/presentation/accounts_providers.dart';
@@ -63,10 +65,12 @@ class _ReportSectionState extends ConsumerState<ReportSection> {
         includeLines: _lines,
       );
       final bytes = await buildMonthReportPdf(report);
-      final saved = await FilePicker.saveFile(
-        dialogTitle: 'Salvar relatório',
-        fileName: monthReportFileName(report),
-        bytes: bytes,
+      final saved = await ref.read(balancesHiddenProvider.notifier).whileOutsideApp(
+        () => FilePicker.saveFile(
+          dialogTitle: 'Salvar relatório',
+          fileName: monthReportFileName(report),
+          bytes: bytes,
+        ),
       );
       if (saved != null && mounted) _say('Relatório salvo.');
     } catch (e) {

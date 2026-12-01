@@ -121,7 +121,6 @@ class _Tile extends StatelessWidget {
     final r = row.recurrence;
     final theme = Theme.of(context);
     final income = r.type == EntryType.income;
-    final amount = Formatters.money(r.amountCents);
     return ListTile(
       leading: Icon(
         r.active ? Icons.event_repeat_outlined : Icons.pause_circle_outline,
@@ -139,8 +138,9 @@ class _Tile extends StatelessWidget {
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: Text(
-        income ? '+ $amount' : amount,
+      trailing: MoneyText(
+        r.amountCents,
+        prefix: income ? '+ ' : '',
         style: theme.textTheme.bodyLarge?.copyWith(
           color: income ? theme.colorScheme.primary : null,
           fontWeight: FontWeight.w600,

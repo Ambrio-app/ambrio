@@ -266,7 +266,7 @@ void main() {
       // A legenda da barra: o que gastou à esquerda e o que entrou à direita.
       expect(find.text('Entrou ${Formatters.money(500000)}'), findsOneWidget);
       expect(find.text('Gastou ${Formatters.money(5000 + 12999)}'), findsOneWidget);
-      expect(find.text('Lançamentos de novembro de 2026'), findsOneWidget);
+      expect(find.text('Lançamentos de ${Formatters.monthYear(DateTime.now())}'), findsOneWidget);
       expect(find.text('Bradesco'), findsNothing, reason: 'o detalhe por conta fica na tela de situação');
       expect(find.text('Situação'), findsNothing);
     });

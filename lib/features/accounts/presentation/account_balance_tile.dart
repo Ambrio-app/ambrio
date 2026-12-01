@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/money_text.dart';
 
 /// Saldo de hoje (ou "em aberto" no cartão) + o ajuste pendente, se houver.
-class AccountBalanceTile extends StatelessWidget {
+class AccountBalanceTile extends ConsumerWidget {
   const AccountBalanceTile({
     super.key,
     required this.isCard,
@@ -26,15 +28,16 @@ class AccountBalanceTile extends StatelessWidget {
   final VoidCallback onUndo;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final hidden = ref.watch(balancesHiddenProvider);
     final value = balance;
     // Cartão com saldo positivo: os pagamentos passaram das compras lançadas, então não há
     // nada em aberto e sim um crédito (feat 0056). Nunca mostrar isso como "em aberto" negativo.
     final credit = isCard && value != null && value > 0;
     final shown = value == null
         ? '…'
-        : Formatters.money(credit ? value : (isCard ? -value : value));
+        : maskedMoney(hidden, credit ? value : (isCard ? -value : value));
     final pending = pendingTarget;
 
     return Card(
@@ -52,7 +55,7 @@ class AccountBalanceTile extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 2, right: 8),
                       child: Text(
-                        'Você pagou ${Formatters.money(value)} a mais do que as compras lançadas até hoje. '
+                        'Você pagou ${maskedMoney(hidden, value)} a mais do que as compras lançadas até hoje. '
                         'Compras novas abatem esse crédito antes de entrar na fatura.',
                         style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),

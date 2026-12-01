@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,6 +26,18 @@ class _AmbrioAppState extends ConsumerState<AmbrioApp> {
   // O aviso dos recorrentes lançados sai por aqui (a sincronização mora acima das telas).
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
+  // Celular (menor lado abaixo de 600 dp): só em pé; o teclado cobria quase tudo com o aparelho deitado
+  // (júri da 1.3.0). Tablet fica livre, e a acessibilidade de quem usa o aparelho num suporte também.
+  bool? _phone;
+  void _lockPhoneToPortrait(double shortestSide) {
+    final phone = shortestSide < 600;
+    if (phone == _phone) return;
+    _phone = phone;
+    SystemChrome.setPreferredOrientations(
+      phone ? const [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown] : DeviceOrientation.values,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Enquanto o banco não responde, vale o padrão (segue o sistema).
@@ -39,6 +52,7 @@ class _AmbrioAppState extends ConsumerState<AmbrioApp> {
       // O tamanho escolhido multiplica o do sistema, não o substitui.
       builder: (context, child) {
         final media = MediaQuery.of(context);
+        _lockPhoneToPortrait(media.size.shortestSide);
         return RecurrenceSync(
           messengerKey: _messengerKey,
           child: MediaQuery(

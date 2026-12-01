@@ -183,10 +183,12 @@ class _Content extends ConsumerWidget {
                         onPressed: () => showOnly(c.data.card),
                         child: const Text('Ver lançamentos'),
                       ),
-                      FilledButton(
-                        onPressed: () => context.push(BillPaymentScreen.pathFor(c.data.card.id)),
-                        child: const Text('Pagar fatura'),
-                      ),
+                      // Cartão com crédito: nada a pagar, então sem botão (o júri da 1.3.0 achou um beco sem saída).
+                      if (c.data.openCents > 0)
+                        FilledButton(
+                          onPressed: () => context.push(BillPaymentScreen.pathFor(c.data.card.id)),
+                          child: const Text('Pagar fatura'),
+                        ),
                     ],
                   ),
                 ],

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/money_text.dart';
 import '../domain/import_plan.dart';
 import '../domain/parsed_row.dart';
 
@@ -25,14 +27,14 @@ class ImportSectionHeader extends StatelessWidget {
   }
 }
 
-class ImportPlanTile extends StatelessWidget {
+class ImportPlanTile extends ConsumerWidget {
   const ImportPlanTile({super.key, required this.plan, required this.onToggle});
 
   final ImportPlanRow plan;
   final void Function(ImportPlanRow plan) onToggle;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final row = plan.row;
     final reasonText = switch (plan.reason) {
       ImportSkipReason.duplicate => 'já importado antes',
@@ -46,7 +48,7 @@ class ImportPlanTile extends StatelessWidget {
       subtitle: Text(
         [
           Formatters.date(row.data),
-          Formatters.money(row.valorCents),
+          maskedMoney(ref.watch(balancesHiddenProvider), row.valorCents),
           // Nome cru da planilha; a conta/cartão de verdade é a do mapeamento.
           ?switch (row.kind) {
             ParsedKind.transfer => '${row.banco} → ${row.destino}',

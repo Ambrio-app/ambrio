@@ -73,6 +73,7 @@ class ImportPreviewStep extends StatelessWidget {
     ];
     final toImport = plan.where((p) => p.include).length;
     final toReview = plan.where((p) => p.reason != null).length;
+    final repeated = plan.where((p) => p.include && p.reason == ImportSkipReason.duplicate).length;
     final errors = [...parsed.rowErrors, ...planErrors];
     final notes = [
       ...importNotes(parsed, plan),
@@ -114,6 +115,16 @@ class ImportPreviewStep extends StatelessWidget {
                     }
                     onChanged();
                   },
+                ),
+              if (repeated > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    repeated == 1
+                        ? '1 linha já importada está marcada e será repetida.'
+                        : '$repeated linhas já importadas estão marcadas e serão repetidas.',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+                  ),
                 ),
               if (toReview > 0)
                 Card(

@@ -109,7 +109,7 @@ const kTourSteps = <TourStep>[
     title: 'Sua situação num relance',
     message:
         'Mostra quanto você tem nas contas e quanto está em aberto nas '
-        'faturas. O olho esconde ou mostra os valores (eles começam escondidos). Toque aqui para abrir a tela de situação, com cada conta e cartão.',
+        'faturas. O olho esconde ou mostra todos os valores (eles começam escondidos). Toque aqui para abrir a tela de situação, com cada conta e cartão.',
   ),
   TourStep(
     anchor: TourAnchor.homeFilters,

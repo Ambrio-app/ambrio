@@ -1,5 +1,6 @@
 import '../../entries/data/entries_repository.dart';
 import '../../entries/domain/entry_type.dart';
+import '../../entries/domain/recurrence.dart';
 import 'parsed_row.dart';
 
 /// Por que a linha veio desmarcada por padrão na prévia.
@@ -25,8 +26,16 @@ class RecurrenceTemplate {
   String get description => row.nome;
   int get dayOfMonth => row.recurringDay!;
 
-  /// A data já importada desse mês; o primeiro lançamento do app é o do mês seguinte.
-  DateTime get generatedThrough => row.data;
+  /// A data já importada desse mês.
+  DateTime get importedDate => row.data;
+
+  /// Até quando o recorrente já conta como lançado: a data importada ou, se a planilha é antiga, a última
+  /// data dele que já passou. O app **não recupera** os meses entre a planilha e hoje (a pessoa não os
+  /// lançou; recuperar criava dívida no cartão), e continua do próximo vencimento.
+  DateTime generatedThroughFor(DateTime today) {
+    final latest = latestRecurrenceDateUpTo(dayOfMonth, today);
+    return latest.isAfter(importedDate) ? latest : importedDate;
+  }
 }
 
 /// Uma linha já pronta para virar um `EntryDraft` — falta só o usuário

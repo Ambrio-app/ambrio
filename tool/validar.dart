@@ -55,8 +55,12 @@ String _tail(String text, [int lines = 12]) {
 }
 
 Future<String?> _flutter(List<String> args) async {
-  final r = await _run('flutter', args);
-  return r.exitCode == 0 ? null : 'flutter ${args.join(' ')} saiu com ${r.exitCode}:\n${_tail('${r.stdout}\n${r.stderr}', 60)}';
+  final r = await _run('flutter', args.first == 'test' && Platform.environment.containsKey('CI') ? [...args, '--reporter', 'expanded'] : args);
+  if (r.exitCode == 0) return null;
+  // Os testes que falharam aparecem como "arquivo: nome [E]"; sem elas o fim do log não diz qual caiu.
+  final failedTests = const LineSplitter().convert('${r.stdout}\n${r.stderr}').where((l) => l.contains('[E]')).toSet().join('\n');
+  final head = failedTests.isEmpty ? '' : 'Testes que falharam:\n$failedTests\n\n';
+  return 'flutter ${args.join(' ')} saiu com ${r.exitCode}:\n$head${_tail('${r.stdout}\n${r.stderr}', 60)}';
 }
 
 Future<List<String>> _trackedFiles() async {

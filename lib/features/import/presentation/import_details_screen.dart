@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/money_text.dart';
 import '../../entries/domain/entry_type.dart';
 import '../domain/import_plan.dart';
 import 'import_plan_tiles.dart';
@@ -83,13 +84,15 @@ class _ImportDetailsScreenState extends State<ImportDetailsScreen> {
                   widget.onChanged();
                 },
                 title: Text(t.description),
-                subtitle: Text(
-                  [
-                    'Todo dia ${t.dayOfMonth}',
-                    Formatters.money(t.row.valorCents),
-                    t.row.banco,
-                    if (t.alreadyExists) 'já cadastrado',
-                  ].join(' · '),
+                subtitle: Consumer(
+                  builder: (context, ref, _) => Text(
+                    [
+                      'Todo dia ${t.dayOfMonth}',
+                      maskedMoney(ref.watch(balancesHiddenProvider), t.row.valorCents),
+                      t.row.banco,
+                      if (t.alreadyExists) 'já cadastrado',
+                    ].join(' · '),
+                  ),
                 ),
               ),
           ],

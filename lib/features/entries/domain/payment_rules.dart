@@ -20,7 +20,8 @@ String? transferBlockedReason({
   required int amountCents,
 }) {
   if (amountCents <= availableCents) return null;
-  return 'Saldo insuficiente: $accountName tem ${Formatters.money(availableCents)}.';
+  return 'Saldo insuficiente: $accountName tem ${Formatters.money(availableCents)}. '
+      'Se os lançamentos vieram de uma planilha, ajuste o saldo inicial da conta em Contas e cartões.';
 }
 
 /// Motivo de o pagamento não poder ser feito, ou `null` se pode.

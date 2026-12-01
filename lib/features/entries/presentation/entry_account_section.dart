@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/cents_input_formatter.dart';
-import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/money_text.dart';
 import '../domain/entry_type.dart';
 import 'bill_payment_summary.dart';
 import 'entry_account_chips.dart';
@@ -10,7 +11,7 @@ import 'entry_account_chips.dart';
 /// Escolha de conta(s) conforme o tipo: transferência (De/Para), pagamento de
 /// fatura (Cartão/Sai de/juros) ou despesa/entrada (Onde/Conta), com os erros de
 /// campo vazio. Vive fora de [EntryFormScreen] só por tamanho; o estado fica lá.
-class EntryAccountSection extends StatelessWidget {
+class EntryAccountSection extends ConsumerWidget {
   const EntryAccountSection({
     super.key,
     required this.type,
@@ -51,7 +52,8 @@ class EntryAccountSection extends StatelessWidget {
   final VoidCallback onInterestChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hidden = ref.watch(balancesHiddenProvider);
     final checking = accounts.where((a) => !a.kind.isCard).toList();
     final cards = accounts.where((a) => a.kind.isCard).toList();
     final errorStyle = TextStyle(color: Theme.of(context).colorScheme.error);
@@ -97,7 +99,7 @@ class EntryAccountSection extends StatelessWidget {
               labelOf: (card) {
                 final open = -(balances[card.id] ?? 0);
                 return open > 0
-                    ? '${card.name} · ${Formatters.money(open)} em aberto'
+                    ? '${card.name} · ${maskedMoney(hidden, open)} em aberto'
                     : card.name;
               },
             ),

@@ -16,6 +16,14 @@ DateTime recurrenceDateIn(int year, int month, int day) {
   return DateTime(year, month, day > lastDay ? lastDay : day);
 }
 
+/// A data mais recente do recorrente que já passou (ou é hoje): a deste mês, se o dia já chegou, ou a do mês
+/// anterior. Serve para marcar um modelo importado como "já lançado até hoje".
+DateTime latestRecurrenceDateUpTo(int dayOfMonth, DateTime today) {
+  final now = _dateOnly(today);
+  final thisMonth = recurrenceDateIn(now.year, now.month, dayOfMonth);
+  return thisMonth.isAfter(now) ? recurrenceDateIn(now.year, now.month - 1, dayOfMonth) : thisMonth;
+}
+
 /// A primeira data em que o modelo lança, a partir de [startDate] (inclusive).
 DateTime firstRecurrenceDate({required int dayOfMonth, required DateTime startDate}) {
   final start = _dateOnly(startDate);

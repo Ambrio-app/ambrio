@@ -1,4 +1,5 @@
 import 'package:ambrio/core/database/app_database.dart';
+import 'package:ambrio/core/widgets/money_text.dart';
 import 'package:ambrio/features/accounts/presentation/accounts_providers.dart';
 import 'package:ambrio/features/entries/domain/entry_type.dart';
 import 'package:ambrio/features/import/domain/import_plan.dart';
@@ -16,7 +17,11 @@ import 'package:intl/date_symbol_data_local.dart';
 void main() {
   setUpAll(() => initializeDateFormatting('pt_BR'));
 
-  ParsedRow row(String nome, int cents, {ParsedKind kind = ParsedKind.expense}) => ParsedRow(
+  ParsedRow row(
+    String nome,
+    int cents, {
+    ParsedKind kind = ParsedKind.expense,
+  }) => ParsedRow(
     sheetRow: 4,
     nome: nome,
     valorCents: cents,
@@ -28,15 +33,20 @@ void main() {
     kind: kind,
   );
 
-  ImportPlanRow item(String nome, int cents, EntryType type, {bool include = true, ImportSkipReason? reason}) =>
-      ImportPlanRow(
-        row: row(nome, cents),
-        accountId: 1,
-        type: type,
-        description: nome,
-        include: include,
-        reason: reason,
-      );
+  ImportPlanRow item(
+    String nome,
+    int cents,
+    EntryType type, {
+    bool include = true,
+    ImportSkipReason? reason,
+  }) => ImportPlanRow(
+    row: row(nome, cents),
+    accountId: 1,
+    type: type,
+    description: nome,
+    include: include,
+    reason: reason,
+  );
 
   late List<ImportPlanRow> plan;
   late int changes;
@@ -46,29 +56,45 @@ void main() {
     plan = [
       item('Padaria', 1250, EntryType.expense),
       item('Mercado', 23090, EntryType.expense),
-      item('Livro', 4500, EntryType.expense, include: false, reason: ImportSkipReason.duplicate),
+      item(
+        'Livro',
+        4500,
+        EntryType.expense,
+        include: false,
+        reason: ImportSkipReason.duplicate,
+      ),
       item('Salário', 500000, EntryType.income),
     ];
   });
 
-  Future<void> pump(WidgetTester tester, {List<String> planErrors = const []}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    List<String> planErrors = const [],
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => ImportPreviewStep(
-              banner: const SizedBox.shrink(),
-              parsed: const ParsedSheetData(despesas: [], entradas: [], rowErrors: []),
-              plan: plan,
-              planErrors: planErrors,
-              sheetNames: const ['Outubro'],
-              leftOut: 0,
-              busy: false,
-              onChanged: () => setState(() => changes++),
-              onConfirm: () {},
+      ProviderScope(
+        overrides: [balancesHiddenAtStartProvider.overrideWithValue(false)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => ImportPreviewStep(
+                banner: const SizedBox.shrink(),
+                parsed: const ParsedSheetData(
+                  despesas: [],
+                  entradas: [],
+                  rowErrors: [],
+                ),
+                plan: plan,
+                planErrors: planErrors,
+                sheetNames: const ['Outubro'],
+                leftOut: 0,
+                busy: false,
+                onChanged: () => setState(() => changes++),
+                onConfirm: () {},
+              ),
             ),
           ),
         ),
@@ -76,10 +102,15 @@ void main() {
     );
   }
 
-  testWidgets('mostra um resumo por tipo, não uma linha por lançamento', (tester) async {
+  testWidgets('mostra um resumo por tipo, não uma linha por lançamento', (
+    tester,
+  ) async {
     await pump(tester);
 
-    expect(find.textContaining('3 de 4 lançamentos serão importados de "Outubro"'), findsOneWidget);
+    expect(
+      find.textContaining('3 de 4 lançamentos serão importados de "Outubro"'),
+      findsOneWidget,
+    );
     expect(find.text('Despesas'), findsOneWidget);
     expect(find.textContaining('2 de 3 marcadas'), findsOneWidget);
     expect(find.text('Entradas'), findsOneWidget);
@@ -92,44 +123,57 @@ void main() {
   testWidgets('destaca o que veio desmarcado para revisar', (tester) async {
     await pump(tester);
 
-    expect(find.textContaining('1 linha veio desmarcada para você revisar'), findsOneWidget);
+    expect(
+      find.textContaining('1 linha veio desmarcada para você revisar'),
+      findsOneWidget,
+    );
     expect(find.text('1 para revisar'), findsOneWidget);
   });
 
-  testWidgets('o interruptor do grupo marca e desmarca tudo e refaz a contagem', (tester) async {
-    await pump(tester);
+  testWidgets(
+    'o interruptor do grupo marca e desmarca tudo e refaz a contagem',
+    (tester) async {
+      await pump(tester);
 
-    // Despesas: 2 de 3 marcadas; ligar o grupo marca a que faltava.
-    await tester.tap(find.byType(Switch).first);
-    await tester.pump();
-    expect(find.textContaining('3 de 3 marcadas'), findsOneWidget);
-    expect(find.text('Importar 4 lançamentos'), findsOneWidget);
-    expect(changes, 1);
+      // Despesas: 2 de 3 marcadas; ligar o grupo marca a que faltava.
+      await tester.tap(find.byType(Switch).first);
+      await tester.pump();
+      expect(find.textContaining('3 de 3 marcadas'), findsOneWidget);
+      expect(find.text('Importar 4 lançamentos'), findsOneWidget);
+      expect(changes, 1);
 
-    await tester.tap(find.byType(Switch).first);
-    await tester.pump();
-    expect(find.textContaining('0 de 3 marcadas'), findsOneWidget);
-    expect(find.text('Importar 1 lançamento'), findsOneWidget);
-  });
+      await tester.tap(find.byType(Switch).first);
+      await tester.pump();
+      expect(find.textContaining('0 de 3 marcadas'), findsOneWidget);
+      expect(find.text('Importar 1 lançamento'), findsOneWidget);
+    },
+  );
 
-  testWidgets('"Ver mais detalhes" lista cada linha e a seleção vale ao voltar', (tester) async {
-    await pump(tester);
+  testWidgets(
+    '"Ver mais detalhes" lista cada linha e a seleção vale ao voltar',
+    (tester) async {
+      await pump(tester);
 
-    await tester.tap(find.text('Ver mais detalhes'));
-    await tester.pumpAndSettle();
-    expect(find.text('Detalhes da importação'), findsOneWidget);
-    expect(find.text('Padaria'), findsOneWidget);
-    expect(find.text('Livro'), findsOneWidget);
+      await tester.tap(find.text('Ver mais detalhes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Detalhes da importação'), findsOneWidget);
+      expect(find.text('Padaria'), findsOneWidget);
+      expect(find.text('Livro'), findsOneWidget);
 
-    await tester.tap(find.text('Padaria'));
-    await tester.pumpAndSettle();
-    expect(plan.first.include, isFalse, reason: 'a linha mudou no plano compartilhado');
+      await tester.tap(find.text('Padaria'));
+      await tester.pumpAndSettle();
+      expect(
+        plan.first.include,
+        isFalse,
+        reason: 'a linha mudou no plano compartilhado',
+      );
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1 de 3 marcadas'), findsOneWidget);
-    expect(find.text('Importar 2 lançamentos'), findsOneWidget);
-  });
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 de 3 marcadas'), findsOneWidget);
+      expect(find.text('Importar 2 lançamentos'), findsOneWidget);
+    },
+  );
 
   testWidgets('erros ficam recolhidos num item só', (tester) async {
     await pump(tester, planErrors: const ['Linha 9: faltou valor; ignorada.']);
@@ -141,33 +185,45 @@ void main() {
     expect(find.text('Linha 9: faltou valor; ignorada.'), findsOneWidget);
   });
 
-  testWidgets('aba sem nenhuma linha legível explica o motivo, em vez de uma lista vazia', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [accountsProvider.overrideWith((ref) => Stream.value(const <Account>[]))],
-        child: MaterialApp(
-          home: Scaffold(
-            body: ImportMapBanksStep(
-              banner: const SizedBox.shrink(),
-              fallbackBanner: const SizedBox.shrink(),
-              pairs: const [],
-              mapped: const {},
-              skipped: const {},
-              busy: false,
-              onSelect: (_, _, _) {},
-              onSkip: (_, _) {},
-              onContinue: () {},
-              problems: const ['Linha 4 ("Padaria"): sem data, e a aba não tem nenhuma outra data para usar; ignorada.'],
+  testWidgets(
+    'aba sem nenhuma linha legível explica o motivo, em vez de uma lista vazia',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            accountsProvider.overrideWith(
+              (ref) => Stream.value(const <Account>[]),
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: ImportMapBanksStep(
+                banner: const SizedBox.shrink(),
+                fallbackBanner: const SizedBox.shrink(),
+                pairs: const [],
+                mapped: const {},
+                skipped: const {},
+                busy: false,
+                onSelect: (_, _, _) {},
+                onSkip: (_, _) {},
+                onContinue: () {},
+                problems: const [
+                  'Linha 4 ("Padaria"): sem data, e a aba não tem nenhuma outra data para usar; ignorada.',
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    expect(find.text('Nenhuma linha desta aba pôde ser importada'), findsOneWidget);
-    expect(find.textContaining('datas são datas de verdade'), findsOneWidget);
-    expect(find.textContaining('Linha 4 ("Padaria")'), findsOneWidget);
-    expect(find.text('Continuar'), findsNothing);
-  });
+      expect(
+        find.text('Nenhuma linha desta aba pôde ser importada'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('datas são datas de verdade'), findsOneWidget);
+      expect(find.textContaining('Linha 4 ("Padaria")'), findsOneWidget);
+      expect(find.text('Continuar'), findsNothing);
+    },
+  );
 }

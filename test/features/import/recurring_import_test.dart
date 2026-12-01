@@ -6,7 +6,9 @@ import 'package:ambrio/features/entries/data/recurrences_repository.dart';
 import 'package:ambrio/features/entries/domain/entry_type.dart';
 import 'package:ambrio/features/import/data/spreadsheet_tables.dart';
 import 'package:ambrio/features/import/data/xlsx_workbook.dart';
+import 'package:ambrio/features/entries/domain/recurrence.dart';
 import 'package:ambrio/features/import/domain/build_import_plan.dart';
+import 'package:ambrio/features/import/domain/import_plan.dart';
 import 'package:ambrio/features/import/domain/import_batch.dart';
 import 'package:ambrio/features/import/domain/parsed_row.dart';
 import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
@@ -187,7 +189,8 @@ void main() {
       expect(templates.map((t) => t.description), ['Aluguel', 'Streaming']);
       expect(templates[0].include, isTrue);
       expect(templates[0].accountId, 1);
-      expect(templates[0].generatedThrough, DateTime(2026, 12, 5));
+      expect(templates[0].importedDate, DateTime(2026, 12, 5));
+      expect(templates[0].generatedThroughFor(DateTime(2026, 12, 20)), DateTime(2026, 12, 5));
       expect(templates[1].include, isFalse, reason: 'já cadastrado');
       expect(templates[1].alreadyExists, isTrue);
     });
@@ -253,6 +256,103 @@ void main() {
       expect(await repo.recurrences.exists(accountId: bank, description: ' aluguel ', dayOfMonth: 5), isTrue);
       expect(await repo.recurrences.exists(accountId: bank, description: 'Aluguel', dayOfMonth: 6), isFalse);
       expect(await repo.recurrences.exists(accountId: bank + 1, description: 'Aluguel', dayOfMonth: 5), isFalse);
+    });
+  });
+
+  // Júri da 1.3.0: uma planilha antiga (janeiro e fevereiro) importada em dezembro criava os recorrentes
+  // marcados em fevereiro, e o app recuperava março a dezembro de uma vez (dívida falsa no cartão).
+  group('planilha antiga não recupera os meses até hoje', () {
+    test('o modelo conta como lançado até a última data dele que já passou', () {
+      final parsed = parseSheet(
+        SpreadsheetTables(
+          despesasGerais: [
+            _despesa(20, 'Padaria', 10, 'Azul', DateTime(2026, 2, 2)),
+            _despesa(21, 'Mercado', 20, 'Azul', DateTime(2026, 2, 26)),
+          ],
+          entradaDeValor: const [],
+          gastosRecorrentes: [_recorrente(20, 'Streaming', 40, 'Azul', const XlsxNumber(5))],
+        ),
+      );
+      final template = RecurrenceTemplate(row: parsed.recorrentes.single, accountId: 1, include: true);
+
+      expect(template.generatedThroughFor(DateTime(2026, 12, 1)), DateTime(2026, 11, 5), reason: 'dia 5 de dezembro ainda não chegou');
+      expect(template.generatedThroughFor(DateTime(2026, 12, 5)), DateTime(2026, 12, 5));
+      expect(template.generatedThroughFor(DateTime(2026, 2, 20)), DateTime(2026, 2, 5), reason: 'aba do mês corrente fica como estava');
+    });
+
+    test('latestRecurrenceDateUpTo: mês corrente, mês anterior e mês curto', () {
+      expect(latestRecurrenceDateUpTo(5, DateTime(2026, 12, 1)), DateTime(2026, 11, 5));
+      expect(latestRecurrenceDateUpTo(5, DateTime(2026, 12, 5)), DateTime(2026, 12, 5));
+      expect(latestRecurrenceDateUpTo(31, DateTime(2027, 3, 1)), DateTime(2027, 2, 28));
+      expect(latestRecurrenceDateUpTo(10, DateTime(2027, 1, 3)), DateTime(2026, 12, 10), reason: 'vira o ano');
+    });
+
+    group('no banco', () {
+      late AppDatabase db;
+      late EntriesRepository repo;
+      late int card;
+      var today = DateTime(2026, 12, 1);
+
+      setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+
+      setUp(() async {
+        today = DateTime(2026, 12, 1);
+        db = AppDatabase(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
+        repo = EntriesRepository(db, now: () => today);
+        final bank = await AccountsRepository(db, repo).create(name: 'Azul', kind: AccountKind.checking);
+        card = await AccountsRepository(db, repo).create(
+          name: 'Roxo',
+          kind: AccountKind.creditCard,
+          linkedAccountId: bank,
+          closingDay: 20,
+        );
+      });
+      tearDown(() => db.close().timeout(const Duration(seconds: 5), onTimeout: () {}));
+
+      Future<void> saveImportedStreaming() async {
+        final parsed = parseSheet(
+          SpreadsheetTables(
+            despesasGerais: [
+              _despesa(20, 'Padaria', 10, 'Azul', DateTime(2026, 2, 2)),
+              _despesa(21, 'Mercado', 20, 'Azul', DateTime(2026, 2, 26)),
+            ],
+            entradaDeValor: const [],
+            gastosRecorrentes: [_recorrente(20, 'Streaming', 40, 'Roxo', const XlsxNumber(5), tipo: 'Crédito')],
+          ),
+        );
+        final t = RecurrenceTemplate(row: parsed.recorrentes.single, accountId: card, include: true);
+        await repo.recurrences.save(
+          RecurrenceDraft(
+            accountId: card,
+            type: EntryType.expense,
+            description: t.description,
+            amountCents: t.row.valorCents,
+            dayOfMonth: t.dayOfMonth,
+            startDate: t.importedDate,
+          ),
+          generatedThrough: t.generatedThroughFor(today),
+        );
+      }
+
+      test('reabrir o app em dezembro não cria nenhum lançamento e o saldo do cartão não muda', () async {
+        await saveImportedStreaming();
+        final before = await repo.balanceOf(card, today: today);
+
+        final created = await repo.recurrences.generateDue();
+
+        expect(created, isEmpty, reason: 'nada de março a dezembro');
+        expect(await db.select(db.entries).get(), isEmpty);
+        expect(await repo.balanceOf(card, today: today), before);
+      });
+
+      test('no vencimento seguinte lança uma vez só', () async {
+        await saveImportedStreaming();
+        today = DateTime(2026, 12, 5);
+
+        final created = await repo.recurrences.generateDue();
+        expect(created.map((c) => c.date), [DateTime(2026, 12, 5)]);
+        expect(await repo.recurrences.generateDue(), isEmpty);
+      });
     });
   });
 }

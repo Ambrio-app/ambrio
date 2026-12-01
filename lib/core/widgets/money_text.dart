@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../utils/clock.dart';
 import '../utils/formatters.dart';
 
 /// Como os valores aparecem quando escondidos.
@@ -10,16 +11,53 @@ const String kHiddenMoney = 'R\$ ••••';
 /// números sobrescrevem isto com `false`; o app de verdade começa escondido.
 final balancesHiddenAtStartProvider = Provider<bool>((ref) => true);
 
-/// O "olhinho" dos apps de banco: esconde saldos e totais (Em conta, faturas
-/// abertas, saldo por conta, resumo do mês). **Só vale enquanto o app está
-/// aberto**: a cada abertura volta a começar escondido, sem gravar nada no
-/// banco (sem migração) nem no backup. Os valores de cada lançamento e os campos
-/// de digitação nunca são escondidos.
-class BalancesHidden extends Notifier<bool> {
+/// Um valor para dentro de um texto montado: "R$ ••••" com o olhinho fechado.
+String maskedMoney(bool hidden, int cents) => hidden ? kHiddenMoney : Formatters.money(cents);
+
+/// O "olhinho" dos apps de banco: esconde **todo valor de leitura** (saldos, totais, o valor de cada
+/// lançamento, a lista de recorrentes e a prévia da importação). **Só vale enquanto o app está
+/// aberto**: a cada abertura volta a começar escondido, sem gravar nada no banco (sem migração) nem no
+/// backup. Ficam visíveis o que a pessoa digita, a tela de Pagar fatura e o relatório em PDF (ação
+/// explícita). Também **fecha de novo** quando o app volta depois de mais de [rehideAfter] fora (júri da
+/// 1.3.0), exceto enquanto um seletor de arquivo está aberto ([whileOutsideApp]).
+class BalancesHidden extends Notifier<bool> with WidgetsBindingObserver {
+  static const Duration rehideAfter = Duration(seconds: 30);
+
+  DateTime? _leftAt;
+  int _outsideApp = 0;
+
   @override
-  bool build() => ref.watch(balancesHiddenAtStartProvider);
+  bool build() {
+    WidgetsBinding.instance.addObserver(this);
+    ref.onDispose(() => WidgetsBinding.instance.removeObserver(this));
+    return ref.watch(balancesHiddenAtStartProvider);
+  }
 
   void toggle() => state = !state;
+
+  /// Roda [action] (um seletor de arquivo, por exemplo) sem que a volta ao app feche o olhinho.
+  Future<T> whileOutsideApp<T>(Future<T> Function() action) async {
+    _outsideApp++;
+    try {
+      return await action();
+    } finally {
+      _outsideApp--;
+      _leftAt = null;
+    }
+  }
+
+  @override
+  // ignore: avoid_renaming_method_parameters ("state" é o estado do notifier)
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.paused) {
+      _leftAt = ref.read(clockProvider)();
+    } else if (lifecycle == AppLifecycleState.resumed) {
+      final left = _leftAt;
+      _leftAt = null;
+      if (left == null || _outsideApp > 0) return;
+      if (ref.read(clockProvider)().difference(left) > rehideAfter) state = true;
+    }
+  }
 }
 
 final balancesHiddenProvider = NotifierProvider<BalancesHidden, bool>(BalancesHidden.new);
