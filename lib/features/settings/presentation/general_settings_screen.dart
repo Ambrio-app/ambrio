@@ -66,6 +66,16 @@ class GeneralSettingsScreen extends ConsumerWidget {
             value: appearance.highContrast,
             onChanged: repo.setHighContrast,
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Bloquear captura de tela'),
+            subtitle: const Text(
+              'Impede print e gravação da tela e deixa o app em branco na lista de apps recentes. '
+              'Não impede que alguém fotografe a tela.',
+            ),
+            value: ref.watch(blockCaptureProvider).value ?? false,
+            onChanged: repo.setBlockCapture,
+          ),
           const SizedBox(height: 16),
           const Divider(),
           const SizedBox(height: 8),

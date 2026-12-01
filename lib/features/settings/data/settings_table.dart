@@ -53,6 +53,14 @@ class AppSettings extends Table {
   /// 0 = ainda não viu. Schema v9.
   IntColumn get privacyNoticeVersion => integer().withDefault(const Constant(0))();
 
+  /// A dica do olhinho já apareceu (feat 0061): na primeira abertura com os valores escondidos ela
+  /// explica o ícone, uma vez só. Schema v12.
+  BoolColumn get eyeHintSeen => boolean().withDefault(const Constant(false))();
+
+  /// Bloqueio de captura de tela (feat 0061): quando ligado, impede print e gravação e esconde a
+  /// miniatura nos apps recentes. Desligado por padrão. Schema v12.
+  BoolColumn get blockCapture => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

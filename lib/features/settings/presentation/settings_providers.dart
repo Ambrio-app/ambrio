@@ -36,6 +36,12 @@ BackupService backupService(Ref ref) => BackupService(
 Stream<DateTime?> lastBackup(Ref ref) =>
     ref.watch(settingsRepositoryProvider).watchLastBackup();
 
+/// A dica do olhinho já apareceu (feat 0061); sem valor enquanto o banco não responde.
+final eyeHintSeenProvider = StreamProvider<bool>((ref) => ref.watch(settingsRepositoryProvider).watchEyeHintSeen());
+
+/// Bloqueio de captura de tela ligado (feat 0061).
+final blockCaptureProvider = StreamProvider<bool>((ref) => ref.watch(settingsRepositoryProvider).watchBlockCapture());
+
 /// Tema, tamanho do texto e contraste escolhidos pelo usuário.
 @riverpod
 Stream<Appearance> appearance(Ref ref) =>

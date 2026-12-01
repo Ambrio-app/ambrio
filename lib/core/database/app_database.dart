@@ -53,7 +53,7 @@ class AppDatabase extends _$AppDatabase {
   /// - v9: consentimento de IA e aviso de privacidade em `app_settings` (feat 0038)
   /// - v10: `entries.installment_*`, compra parcelada no cartão (feat 0031)
   /// - v11: tabela `recurrences` e `entries.recurrence_id`, lançamentos recorrentes (feat 0032)
-  static const int currentSchemaVersion = 11;
+  static const int currentSchemaVersion = 12;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -141,6 +141,12 @@ class AppDatabase extends _$AppDatabase {
         // existe fica "não recorrente" (nulo) e nenhum valor, data ou competência muda.
         await m.createTable(schema.recurrences);
         await m.addColumn(schema.entries, schema.entries.recurrenceId);
+      },
+      from11To12: (m, schema) async {
+        // Só adiciona duas colunas com padrão "desligado": a dica do olhinho aparece uma vez para
+        // quem já usa o app e o bloqueio de captura começa desligado. Nenhum dado existente muda.
+        await m.addColumn(schema.appSettings, schema.appSettings.eyeHintSeen);
+        await m.addColumn(schema.appSettings, schema.appSettings.blockCapture);
       },
     ),
     beforeOpen: (details) async {

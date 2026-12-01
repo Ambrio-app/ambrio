@@ -150,6 +150,18 @@ class SettingsRepository {
   Stream<int> watchPrivacyNoticeVersion() =>
       _db.select(_db.appSettings).watchSingle().map((s) => s.privacyNoticeVersion);
 
+  /// A dica do olhinho já foi vista (feat 0061).
+  Stream<bool> watchEyeHintSeen() => _db.select(_db.appSettings).watchSingle().map((s) => s.eyeHintSeen);
+
+  Future<void> markEyeHintSeen() =>
+      _db.update(_db.appSettings).write(const AppSettingsCompanion(eyeHintSeen: Value(true)));
+
+  /// Bloqueio de captura de tela (feat 0061), desligado por padrão.
+  Stream<bool> watchBlockCapture() => _db.select(_db.appSettings).watchSingle().map((s) => s.blockCapture);
+
+  Future<void> setBlockCapture(bool value) =>
+      _db.update(_db.appSettings).write(AppSettingsCompanion(blockCapture: Value(value)));
+
   Future<void> markPrivacyNoticeSeen(int version) => _db
       .update(_db.appSettings)
       .write(AppSettingsCompanion(privacyNoticeVersion: Value(version)));

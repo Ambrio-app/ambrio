@@ -1559,6 +1559,36 @@ class $AppSettingsTable extends AppSettings
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _eyeHintSeenMeta = const VerificationMeta(
+    'eyeHintSeen',
+  );
+  @override
+  late final GeneratedColumn<bool> eyeHintSeen = GeneratedColumn<bool>(
+    'eye_hint_seen',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("eye_hint_seen" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _blockCaptureMeta = const VerificationMeta(
+    'blockCapture',
+  );
+  @override
+  late final GeneratedColumn<bool> blockCapture = GeneratedColumn<bool>(
+    'block_capture',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("block_capture" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1572,6 +1602,8 @@ class $AppSettingsTable extends AppSettings
     aiConsentVersion,
     aiConsentServices,
     privacyNoticeVersion,
+    eyeHintSeen,
+    blockCapture,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1669,6 +1701,24 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('eye_hint_seen')) {
+      context.handle(
+        _eyeHintSeenMeta,
+        eyeHintSeen.isAcceptableOrUnknown(
+          data['eye_hint_seen']!,
+          _eyeHintSeenMeta,
+        ),
+      );
+    }
+    if (data.containsKey('block_capture')) {
+      context.handle(
+        _blockCaptureMeta,
+        blockCapture.isAcceptableOrUnknown(
+          data['block_capture']!,
+          _blockCaptureMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1722,6 +1772,14 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.int,
         data['${effectivePrefix}privacy_notice_version'],
       )!,
+      eyeHintSeen: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}eye_hint_seen'],
+      )!,
+      blockCapture: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}block_capture'],
+      )!,
     );
   }
 
@@ -1773,6 +1831,14 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
   /// Versão do aviso de privacidade que a pessoa já viu na tela inicial.
   /// 0 = ainda não viu. Schema v9.
   final int privacyNoticeVersion;
+
+  /// A dica do olhinho já apareceu (feat 0061): na primeira abertura com os valores escondidos ela
+  /// explica o ícone, uma vez só. Schema v12.
+  final bool eyeHintSeen;
+
+  /// Bloqueio de captura de tela (feat 0061): quando ligado, impede print e gravação e esconde a
+  /// miniatura nos apps recentes. Desligado por padrão. Schema v12.
+  final bool blockCapture;
   const AppSettingsRow({
     required this.id,
     required this.monthStartDay,
@@ -1785,6 +1851,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     required this.aiConsentVersion,
     required this.aiConsentServices,
     required this.privacyNoticeVersion,
+    required this.eyeHintSeen,
+    required this.blockCapture,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1804,6 +1872,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     map['ai_consent_version'] = Variable<int>(aiConsentVersion);
     map['ai_consent_services'] = Variable<String>(aiConsentServices);
     map['privacy_notice_version'] = Variable<int>(privacyNoticeVersion);
+    map['eye_hint_seen'] = Variable<bool>(eyeHintSeen);
+    map['block_capture'] = Variable<bool>(blockCapture);
     return map;
   }
 
@@ -1824,6 +1894,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
       aiConsentVersion: Value(aiConsentVersion),
       aiConsentServices: Value(aiConsentServices),
       privacyNoticeVersion: Value(privacyNoticeVersion),
+      eyeHintSeen: Value(eyeHintSeen),
+      blockCapture: Value(blockCapture),
     );
   }
 
@@ -1846,6 +1918,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
       privacyNoticeVersion: serializer.fromJson<int>(
         json['privacyNoticeVersion'],
       ),
+      eyeHintSeen: serializer.fromJson<bool>(json['eyeHintSeen']),
+      blockCapture: serializer.fromJson<bool>(json['blockCapture']),
     );
   }
   @override
@@ -1863,6 +1937,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
       'aiConsentVersion': serializer.toJson<int>(aiConsentVersion),
       'aiConsentServices': serializer.toJson<String>(aiConsentServices),
       'privacyNoticeVersion': serializer.toJson<int>(privacyNoticeVersion),
+      'eyeHintSeen': serializer.toJson<bool>(eyeHintSeen),
+      'blockCapture': serializer.toJson<bool>(blockCapture),
     };
   }
 
@@ -1878,6 +1954,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     int? aiConsentVersion,
     String? aiConsentServices,
     int? privacyNoticeVersion,
+    bool? eyeHintSeen,
+    bool? blockCapture,
   }) => AppSettingsRow(
     id: id ?? this.id,
     monthStartDay: monthStartDay ?? this.monthStartDay,
@@ -1890,6 +1968,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     aiConsentVersion: aiConsentVersion ?? this.aiConsentVersion,
     aiConsentServices: aiConsentServices ?? this.aiConsentServices,
     privacyNoticeVersion: privacyNoticeVersion ?? this.privacyNoticeVersion,
+    eyeHintSeen: eyeHintSeen ?? this.eyeHintSeen,
+    blockCapture: blockCapture ?? this.blockCapture,
   );
   AppSettingsRow copyWithCompanion(AppSettingsCompanion data) {
     return AppSettingsRow(
@@ -1918,6 +1998,12 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
       privacyNoticeVersion: data.privacyNoticeVersion.present
           ? data.privacyNoticeVersion.value
           : this.privacyNoticeVersion,
+      eyeHintSeen: data.eyeHintSeen.present
+          ? data.eyeHintSeen.value
+          : this.eyeHintSeen,
+      blockCapture: data.blockCapture.present
+          ? data.blockCapture.value
+          : this.blockCapture,
     );
   }
 
@@ -1934,7 +2020,9 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
           ..write('aiConsentAt: $aiConsentAt, ')
           ..write('aiConsentVersion: $aiConsentVersion, ')
           ..write('aiConsentServices: $aiConsentServices, ')
-          ..write('privacyNoticeVersion: $privacyNoticeVersion')
+          ..write('privacyNoticeVersion: $privacyNoticeVersion, ')
+          ..write('eyeHintSeen: $eyeHintSeen, ')
+          ..write('blockCapture: $blockCapture')
           ..write(')'))
         .toString();
   }
@@ -1952,6 +2040,8 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
     aiConsentVersion,
     aiConsentServices,
     privacyNoticeVersion,
+    eyeHintSeen,
+    blockCapture,
   );
   @override
   bool operator ==(Object other) =>
@@ -1967,7 +2057,9 @@ class AppSettingsRow extends DataClass implements Insertable<AppSettingsRow> {
           other.aiConsentAt == this.aiConsentAt &&
           other.aiConsentVersion == this.aiConsentVersion &&
           other.aiConsentServices == this.aiConsentServices &&
-          other.privacyNoticeVersion == this.privacyNoticeVersion);
+          other.privacyNoticeVersion == this.privacyNoticeVersion &&
+          other.eyeHintSeen == this.eyeHintSeen &&
+          other.blockCapture == this.blockCapture);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
@@ -1982,6 +2074,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
   final Value<int> aiConsentVersion;
   final Value<String> aiConsentServices;
   final Value<int> privacyNoticeVersion;
+  final Value<bool> eyeHintSeen;
+  final Value<bool> blockCapture;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.monthStartDay = const Value.absent(),
@@ -1994,6 +2088,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     this.aiConsentVersion = const Value.absent(),
     this.aiConsentServices = const Value.absent(),
     this.privacyNoticeVersion = const Value.absent(),
+    this.eyeHintSeen = const Value.absent(),
+    this.blockCapture = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -2007,6 +2103,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     this.aiConsentVersion = const Value.absent(),
     this.aiConsentServices = const Value.absent(),
     this.privacyNoticeVersion = const Value.absent(),
+    this.eyeHintSeen = const Value.absent(),
+    this.blockCapture = const Value.absent(),
   });
   static Insertable<AppSettingsRow> custom({
     Expression<int>? id,
@@ -2020,6 +2118,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     Expression<int>? aiConsentVersion,
     Expression<String>? aiConsentServices,
     Expression<int>? privacyNoticeVersion,
+    Expression<bool>? eyeHintSeen,
+    Expression<bool>? blockCapture,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2034,6 +2134,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
       if (aiConsentServices != null) 'ai_consent_services': aiConsentServices,
       if (privacyNoticeVersion != null)
         'privacy_notice_version': privacyNoticeVersion,
+      if (eyeHintSeen != null) 'eye_hint_seen': eyeHintSeen,
+      if (blockCapture != null) 'block_capture': blockCapture,
     });
   }
 
@@ -2049,6 +2151,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     Value<int>? aiConsentVersion,
     Value<String>? aiConsentServices,
     Value<int>? privacyNoticeVersion,
+    Value<bool>? eyeHintSeen,
+    Value<bool>? blockCapture,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
@@ -2062,6 +2166,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
       aiConsentVersion: aiConsentVersion ?? this.aiConsentVersion,
       aiConsentServices: aiConsentServices ?? this.aiConsentServices,
       privacyNoticeVersion: privacyNoticeVersion ?? this.privacyNoticeVersion,
+      eyeHintSeen: eyeHintSeen ?? this.eyeHintSeen,
+      blockCapture: blockCapture ?? this.blockCapture,
     );
   }
 
@@ -2101,6 +2207,12 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
     if (privacyNoticeVersion.present) {
       map['privacy_notice_version'] = Variable<int>(privacyNoticeVersion.value);
     }
+    if (eyeHintSeen.present) {
+      map['eye_hint_seen'] = Variable<bool>(eyeHintSeen.value);
+    }
+    if (blockCapture.present) {
+      map['block_capture'] = Variable<bool>(blockCapture.value);
+    }
     return map;
   }
 
@@ -2117,7 +2229,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingsRow> {
           ..write('aiConsentAt: $aiConsentAt, ')
           ..write('aiConsentVersion: $aiConsentVersion, ')
           ..write('aiConsentServices: $aiConsentServices, ')
-          ..write('privacyNoticeVersion: $privacyNoticeVersion')
+          ..write('privacyNoticeVersion: $privacyNoticeVersion, ')
+          ..write('eyeHintSeen: $eyeHintSeen, ')
+          ..write('blockCapture: $blockCapture')
           ..write(')'))
         .toString();
   }
@@ -4287,6 +4401,8 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<int> aiConsentVersion,
       Value<String> aiConsentServices,
       Value<int> privacyNoticeVersion,
+      Value<bool> eyeHintSeen,
+      Value<bool> blockCapture,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
@@ -4301,6 +4417,8 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<int> aiConsentVersion,
       Value<String> aiConsentServices,
       Value<int> privacyNoticeVersion,
+      Value<bool> eyeHintSeen,
+      Value<bool> blockCapture,
     });
 
 class $$AppSettingsTableFilterComposer
@@ -4364,6 +4482,16 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<int> get privacyNoticeVersion => $composableBuilder(
     column: $table.privacyNoticeVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get eyeHintSeen => $composableBuilder(
+    column: $table.eyeHintSeen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get blockCapture => $composableBuilder(
+    column: $table.blockCapture,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4431,6 +4559,16 @@ class $$AppSettingsTableOrderingComposer
     column: $table.privacyNoticeVersion,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get eyeHintSeen => $composableBuilder(
+    column: $table.eyeHintSeen,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get blockCapture => $composableBuilder(
+    column: $table.blockCapture,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -4488,6 +4626,16 @@ class $$AppSettingsTableAnnotationComposer
     column: $table.privacyNoticeVersion,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get eyeHintSeen => $composableBuilder(
+    column: $table.eyeHintSeen,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get blockCapture => $composableBuilder(
+    column: $table.blockCapture,
+    builder: (column) => column,
+  );
 }
 
 class $$AppSettingsTableTableManager
@@ -4532,6 +4680,8 @@ class $$AppSettingsTableTableManager
                 Value<int> aiConsentVersion = const Value.absent(),
                 Value<String> aiConsentServices = const Value.absent(),
                 Value<int> privacyNoticeVersion = const Value.absent(),
+                Value<bool> eyeHintSeen = const Value.absent(),
+                Value<bool> blockCapture = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 monthStartDay: monthStartDay,
@@ -4544,6 +4694,8 @@ class $$AppSettingsTableTableManager
                 aiConsentVersion: aiConsentVersion,
                 aiConsentServices: aiConsentServices,
                 privacyNoticeVersion: privacyNoticeVersion,
+                eyeHintSeen: eyeHintSeen,
+                blockCapture: blockCapture,
               ),
           createCompanionCallback:
               ({
@@ -4558,6 +4710,8 @@ class $$AppSettingsTableTableManager
                 Value<int> aiConsentVersion = const Value.absent(),
                 Value<String> aiConsentServices = const Value.absent(),
                 Value<int> privacyNoticeVersion = const Value.absent(),
+                Value<bool> eyeHintSeen = const Value.absent(),
+                Value<bool> blockCapture = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 monthStartDay: monthStartDay,
@@ -4570,6 +4724,8 @@ class $$AppSettingsTableTableManager
                 aiConsentVersion: aiConsentVersion,
                 aiConsentServices: aiConsentServices,
                 privacyNoticeVersion: privacyNoticeVersion,
+                eyeHintSeen: eyeHintSeen,
+                blockCapture: blockCapture,
               ),
           withReferenceMapper: (p0) => p0
               .map(

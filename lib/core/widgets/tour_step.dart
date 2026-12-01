@@ -126,7 +126,8 @@ const kTourSteps = <TourStep>[
     icon: Icons.add_circle_outline,
     title: 'Escolha o tipo',
     message:
-        'Despesa, entrada ou transferência entre contas. Para pagar a '
+        'Despesa, entrada ou transferência entre contas. Compra no cartão pode ser '
+        'parcelada, no campo Parcelas. Para pagar a '
         'fatura de um cartão, abra a situação (o cartão do topo da tela '
         'inicial) e toque em "Pagar fatura": dá para pagar só uma parte ou '
         'incluir juros, quando a fatura vier maior.',
@@ -138,7 +139,8 @@ const kTourSteps = <TourStep>[
     title: 'Importe a sua planilha',
     message:
         'Com as contas cadastradas e a chave de IA configurada, escolha o '
-        'arquivo .xlsx e importe um mês (uma aba) por vez. O app lê planilhas com uma tabela de gastos e outra de entradas.',
+        'arquivo .xlsx e marque as abas (meses) que quer trazer, uma ou todas. '
+        'O app lê a tabela de gastos, a de entradas e a de gastos recorrentes, e mostra uma prévia só antes de gravar.',
     nextRoute: SettingsScreen.path,
     // Este botão fica mais para baixo na tela (depois do checklist "Antes de
     // começar"): "abaixo" (o padrão) estourava a tela.

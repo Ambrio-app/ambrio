@@ -1,9 +1,11 @@
+import 'package:flutter/widgets.dart' show GlobalKey, NavigatorState;
 import 'package:go_router/go_router.dart';
 
 import '../../features/accounts/domain/account_kind.dart';
 import '../../features/accounts/presentation/account_form_screen.dart';
 import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/entries/presentation/bill_payment_screen.dart';
+import '../../features/entries/presentation/entry_detail_screen.dart';
 import '../../features/entries/presentation/entry_form_screen.dart';
 import '../../features/entries/presentation/month_screen.dart';
 import '../../features/entries/presentation/recurrence_form_screen.dart';
@@ -24,7 +26,8 @@ import '../widgets/tour_target.dart';
 /// Cada tela expõe as próprias constantes de caminho — assim o caminho mora
 /// junto do widget que ele abre. As rotas fixas (`/contas/nova`) vêm antes
 /// das com parâmetro (`/contas/:id`), porque o go_router casa na ordem.
-GoRouter createAppRouter() => GoRouter(
+GoRouter createAppRouter({GlobalKey<NavigatorState>? navigatorKey}) => GoRouter(
+  navigatorKey: navigatorKey,
   initialLocation: MonthScreen.path,
   // `tourRouteObserver` avisa um `TourTarget` quando a tela dele volta a
   // ficar visível (voltando de uma tela empilhada por cima) — ver o
@@ -48,6 +51,11 @@ GoRouter createAppRouter() => GoRouter(
     GoRoute(
       path: EntryFormScreen.newPath,
       builder: (context, state) => const EntryFormScreen(),
+    ),
+    GoRoute(
+      path: EntryDetailScreen.pattern,
+      builder: (context, state) =>
+          EntryDetailScreen(entryId: int.parse(state.pathParameters['id']!)),
     ),
     GoRoute(
       path: EntryFormScreen.editPattern,

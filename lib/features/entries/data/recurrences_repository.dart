@@ -40,6 +40,30 @@ class GeneratedRecurrence {
   final DateTime date;
 }
 
+/// O que fazer com um recorrente que ficou vários meses sem lançar (feat 0061).
+enum BacklogChoice {
+  /// Lança todos os meses em atraso.
+  all,
+
+  /// Lança só o mais recente e segue dali.
+  last,
+
+  /// Não lança nenhum dos atrasados e segue do próximo vencimento.
+  skip,
+}
+
+/// Um recorrente com [months] meses por lançar de uma vez.
+class RecurrenceBacklog {
+  const RecurrenceBacklog(this.id, this.description, this.months);
+
+  final int id;
+  final String description;
+  final int months;
+}
+
+/// A partir de quantos meses em atraso o app pergunta antes de lançar (feat 0061).
+const int kBacklogAskFrom = 3;
+
 /// Lançamentos recorrentes (feat 0032): guarda os modelos e, quando o dia chega, grava os
 /// lançamentos pelo [EntriesRepository] (competência, validação e saldo são os de sempre).
 class RecurrencesRepository {
@@ -153,22 +177,38 @@ class RecurrencesRepository {
     return (await query.getSingle()).read(count) ?? 0;
   }
 
+  /// Os recorrentes que lançariam [minMonths] meses ou mais de uma vez só: o app pergunta antes (feat 0061).
+  Future<List<RecurrenceBacklog>> backlog({int minMonths = kBacklogAskFrom}) async {
+    final today = _now();
+    final models = await (_db.select(_db.recurrences)..where((r) => r.active.equals(true))).get();
+    return [
+      for (final model in models)
+        if (_dueDates(model, today) case final dates when dates.length >= minMonths)
+          RecurrenceBacklog(model.id, model.description, dates.length),
+    ];
+  }
+
+  List<DateTime> _dueDates(Recurrence model, DateTime today) => recurrenceDueDates(
+    dayOfMonth: model.dayOfMonth,
+    startDate: model.startDate,
+    endDate: model.endDate,
+    generatedThrough: model.generatedThrough,
+    today: today,
+  );
+
   /// Grava os lançamentos que já deviam existir até hoje. Pode rodar quantas vezes quiser:
-  /// cada data nasce uma vez só, e o que a pessoa excluir não volta.
-  Future<List<GeneratedRecurrence>> generateDue() {
+  /// cada data nasce uma vez só, e o que a pessoa excluir não volta. Para um recorrente com muitos meses
+  /// em atraso, [choices] diz o que fazer (sem escolha, lança todos, como sempre).
+  Future<List<GeneratedRecurrence>> generateDue({Map<int, BacklogChoice> choices = const {}}) {
     final today = _now();
     return _db.transaction(() async {
       final models = await (_db.select(_db.recurrences)..where((r) => r.active.equals(true))).get();
       final created = <GeneratedRecurrence>[];
       for (final model in models) {
-        final dates = recurrenceDueDates(
-          dayOfMonth: model.dayOfMonth,
-          startDate: model.startDate,
-          endDate: model.endDate,
-          generatedThrough: model.generatedThrough,
-          today: today,
-        );
-        if (dates.isEmpty) continue;
+        final due = _dueDates(model, today);
+        if (due.isEmpty) continue;
+        final choice = choices[model.id] ?? BacklogChoice.all;
+        final dates = choice == BacklogChoice.last ? [due.last] : (choice == BacklogChoice.skip ? const <DateTime>[] : due);
         for (final date in dates) {
           await _entries.save(
             EntryDraft(
@@ -184,7 +224,7 @@ class RecurrencesRepository {
           created.add(GeneratedRecurrence(model.description, date));
         }
         await (_db.update(_db.recurrences)..where((r) => r.id.equals(model.id))).write(
-          RecurrencesCompanion(generatedThrough: Value(dates.last)),
+          RecurrencesCompanion(generatedThrough: Value(due.last)),
         );
       }
       return created;

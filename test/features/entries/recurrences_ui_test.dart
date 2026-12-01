@@ -196,6 +196,9 @@ void main() {
       ),
     );
     await openApp(tester);
+    // O aluguel tem 3 meses em atraso: o app pergunta antes (feat 0061).
+    await tester.tap(find.text('Lançar todos'));
+    await tester.pumpAndSettle();
 
     expect((await db.select(db.entries).get()).length, 4, reason: 'aluguel de set, out, nov e o salário de nov');
     expect(find.textContaining('lançamentos de recorrentes: Aluguel, Salário'), findsOneWidget);

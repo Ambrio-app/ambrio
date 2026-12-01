@@ -116,11 +116,16 @@ void main() {
       expect(find.textContaining('5.000,00'), findsWidgets);
     });
 
-    testWidgets('abrir o lançamento continua mostrando o valor (o que se edita não é escondido)', (tester) async {
+    testWidgets('o detalhe esconde o valor; o formulário (o que se edita) mostra', (tester) async {
       await openApp(tester, hidden: true);
       await tester.tap(find.text('Mercado'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Lançamento'), findsOneWidget);
+      expect(find.textContaining('123,45'), findsNothing);
+
+      await tester.tap(find.text('Editar'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('123,45'), findsOneWidget);
     });
   });

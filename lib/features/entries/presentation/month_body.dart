@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/database/repositories.dart';
 import '../../../core/utils/year_month.dart';
+import '../../../core/widgets/money_text.dart';
 import '../../../core/widgets/tour_step.dart';
 import '../../../core/widgets/tour_target.dart';
 import '../../accounts/presentation/accounts_providers.dart';
@@ -16,6 +18,7 @@ import '../domain/month_summary.dart';
 import 'entry_filters_provider.dart';
 import '../../settings/presentation/privacy_notice.dart';
 import 'entry_tile.dart';
+import 'eye_hint.dart';
 import 'month_providers.dart';
 import 'month_panel_card.dart';
 import 'month_situation_widgets.dart';
@@ -37,6 +40,12 @@ class MonthBody extends ConsumerWidget {
     final entryCount = ref.watch(entryCountProvider).value;
     final lastBackup = ref.watch(lastBackupProvider);
     final noticeDismissed = ref.watch(backupNoticeDismissedProvider);
+    final hidden = ref.watch(balancesHiddenProvider);
+    final eyeHintSeen = ref.watch(eyeHintSeenProvider).value ?? true; // sem resposta do banco, não mostra
+    // Tocar no olho já ensina o que ele faz: a dica não volta mais.
+    ref.listen(balancesHiddenProvider, (before, now) {
+      if (before == true && !now && !eyeHintSeen) ref.read(settingsRepositoryProvider).markEyeHintSeen();
+    });
 
     final rows = entries.value;
     final situation = balances == null
@@ -66,6 +75,7 @@ class MonthBody extends ConsumerWidget {
       children: [
         const PrivacyNotice(),
         if (showBackupNotice) BackupNotice(lastBackup: last),
+        if (hidden && !eyeHintSeen && situation != null) const EyeHint(),
         if (situation != null)
           TourTarget(
             anchor: TourAnchor.situationCard,

@@ -113,11 +113,11 @@ void main() {
   testWidgets('alto contraste liga e desliga', (tester) async {
     await openGeneral(tester);
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Alto contraste'));
     await tester.pumpAndSettle();
     expect((await stored()).highContrast, isTrue);
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Alto contraste'));
     await tester.pumpAndSettle();
     expect((await stored()).highContrast, isFalse);
   });
@@ -131,7 +131,7 @@ void main() {
       buildSignature: '',
     );
     await openGeneral(tester);
-    await tester.ensureVisible(find.text('Sobre'));
+    await tester.scrollUntilVisible(find.text('Sobre'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Versão 9.8.7 (build 42)'), findsOneWidget);
@@ -189,7 +189,7 @@ void main() {
     await openGeneral(tester);
     final normal = currentTheme(tester).colorScheme.primary;
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Alto contraste'));
     await tester.pumpAndSettle();
 
     expect(currentTheme(tester).colorScheme.primary, isNot(normal));

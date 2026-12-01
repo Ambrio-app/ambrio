@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/platform/screen_capture.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/entries/presentation/recurrence_sync.dart';
@@ -21,7 +22,9 @@ class AmbrioApp extends ConsumerStatefulWidget {
 class _AmbrioAppState extends ConsumerState<AmbrioApp> {
   // O router guarda o histórico de navegação, então precisa sobreviver aos
   // rebuilds — daí o State em vez de criá-lo dentro do build.
-  late final GoRouter _router = createAppRouter();
+  // A pergunta dos recorrentes atrasados abre um diálogo acima de todas as telas.
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final GoRouter _router = createAppRouter(navigatorKey: _navigatorKey);
 
   // O aviso dos recorrentes lançados sai por aqui (a sincronização mora acima das telas).
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -42,6 +45,8 @@ class _AmbrioAppState extends ConsumerState<AmbrioApp> {
   Widget build(BuildContext context) {
     // Enquanto o banco não responde, vale o padrão (segue o sistema).
     final appearance = ref.watch(appearanceProvider).value ?? const Appearance();
+    // Bloqueio de captura (feat 0061): vale já na abertura e a cada vez que a pessoa muda a opção.
+    ref.listen(blockCaptureProvider, (_, next) => next.whenData(ref.read(screenCaptureProvider).block));
     return MaterialApp.router(
       title: 'Ambrio',
       scaffoldMessengerKey: _messengerKey,
@@ -55,6 +60,7 @@ class _AmbrioAppState extends ConsumerState<AmbrioApp> {
         _lockPhoneToPortrait(media.size.shortestSide);
         return RecurrenceSync(
           messengerKey: _messengerKey,
+          navigatorKey: _navigatorKey,
           child: MediaQuery(
             data: media.copyWith(
               textScaler: TextScaler.linear(

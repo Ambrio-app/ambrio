@@ -7,7 +7,7 @@ import '../../../core/widgets/money_text.dart';
 import '../../accounts/presentation/account_label.dart';
 import '../domain/entry_type.dart';
 import '../domain/entry_with_account.dart';
-import 'entry_form_screen.dart';
+import 'entry_detail_screen.dart';
 
 class EntryTile extends ConsumerWidget {
   const EntryTile({super.key, required this.row});
@@ -87,7 +87,7 @@ class EntryTile extends ConsumerWidget {
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
-      onTap: () => context.push(EntryFormScreen.editPath(entry.id)),
+      onTap: () => context.push(EntryDetailScreen.pathFor(entry.id)),
     );
   }
 }
